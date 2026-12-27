@@ -85,9 +85,6 @@ public class SpaceMenuScreen extends Screen {
         return left() + PANEL_W - 130;
     }
     private static int effectRow;
-    /** Kiedy i w którą stronę ostatnio przewinięto Visuals. */
-    private static long scrollAt;
-    private static int scrollDir;
 
     public SpaceMenuScreen() {
         super(Text.literal("MENU"));
@@ -228,8 +225,7 @@ public class SpaceMenuScreen extends Screen {
             int max = Math.max(0, (effects().size() + 1) / 2 - 5);
             int next = Math.max(0, Math.min(effectRow - (int) Math.signum(vertical), max));
             if (next != effectRow) {
-                scrollDir = next > effectRow ? 1 : -1;
-                scrollAt = Util.getMeasuringTimeMs();
+                tabAt = Util.getMeasuringTimeMs(); // karty wjeżdżają od nowa, jak po wejściu w zakładkę
                 effectRow = next;
                 rebuild();
             }
@@ -393,14 +389,9 @@ public class SpaceMenuScreen extends Screen {
             float on = SpaceUi.anim("on." + id, state.getAsBoolean() ? 1 : 0);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 
-            // po scrollu karty miękko dosuwają się na miejsce, a ramka na chwilę świeci
-            float p = Math.max(0, Math.min(1, (Util.getMeasuringTimeMs() - scrollAt) / 260f));
-            float rest = (1 - p) * (1 - p) * (1 - p);
-
             ctx.getMatrices().push();
-            ctx.getMatrices().translate(slide, -hover + rest * 18 * scrollDir, 0);
+            ctx.getMatrices().translate(slide, -hover, 0);
             int border = SpaceUi.mix(SpaceUi.mix(0xFF26243F, 0xFF4A4770, hover), 0xFF000000 | SpaceUi.accent(), on * 0.8f);
-            border = SpaceUi.mix(border, 0xFF000000 | SpaceUi.accent2(), 1 - p);
             SpaceUi.box(ctx, x, y, w, h, 7, border, SpaceUi.mix(0xFF15141F, 0xFF1D1B2D, Math.max(hover, on)));
             SpaceUi.round(ctx, x + 5, y + 8, 2, h - 16, 1, SpaceUi.mix(0xFF3A3858, 0xFF000000 | SpaceUi.accent2(), on));
             SpaceUi.text(ctx, name, x + 12, y + 8, 0.8f, SpaceUi.mix(0xFFB9B7D6, 0xFFFFFFFF, on));

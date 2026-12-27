@@ -47,7 +47,7 @@ public class EffectScreen extends Screen {
                     o("Rozsypanie", "burst", Effects.killDefault(0), ON_OFF),
                     o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
                     o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
-                    o("Pałkarz i duch", "ghost", 1, ON_OFF),
+                    o("Duch", "ghost", 1, ON_OFF),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
                     o("Kolor nieba", "color", 0, skyColors()),
