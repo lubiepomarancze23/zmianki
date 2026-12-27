@@ -1,7 +1,7 @@
 package pl.zmianki;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.entity.player.PlayerEntity;
@@ -10,69 +10,88 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Guard {
     private static final Pattern PERCENT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*%");
-    public static String lastTitle = "-";
-    public static String lastPercent = "-";
-    private static String pending;
-    private static long pendingUntil;
+    private static long waitUntil;
+    private static String before = "";
 
-    /** Procent z linii o obrażeniach, a jak takiej nie ma, to pierwszy znaleziony. */
+    /** Największy procent z linii o obrażeniach, a jak takiej nie ma, to największy w ogóle. */
     static Double percent(ItemStack stack) {
+        List<Text> lines = new ArrayList<>();
+        lines.add(stack.getName());
         LoreComponent lore = stack.get(DataComponentTypes.LORE);
-        if (lore == null) return null;
-        Double first = null;
-        for (Text line : lore.lines()) {
-            String s = line.getString().toLowerCase();
+        if (lore != null) lines.addAll(lore.lines());
+        Double any = null, dmg = null;
+        for (Text line : lines) {
+            String s = Normalizer.normalize(line.getString(), Normalizer.Form.NFKC).toLowerCase();
             Matcher m = PERCENT.matcher(s);
-            if (!m.find()) continue;
-            double v = Double.parseDouble(m.group(1).replace(',', '.'));
-            if (s.contains("obraż") || s.contains("obraz")) return v;
-            if (first == null) first = v;
+            while (m.find()) {
+                double v = Double.parseDouble(m.group(1).replace(',', '.'));
+                if (any == null || v > any) any = v;
+                if ((s.contains("obraż") || s.contains("obraz")) && (dmg == null || v > dmg)) dmg = v;
+            }
         }
-        return first;
+        return dmg != null ? dmg : any;
+    }
+
+    /** Miecz z okna zmianek, potem z kursora, potem z ręki. */
+    static ItemStack findSword(PlayerEntity player) {
+        for (Slot s : player.currentScreenHandler.slots) {
+            if (!(s.inventory instanceof PlayerInventory) && s.getStack().isIn(ItemTags.SWORDS)) return s.getStack();
+        }
+        ItemStack cursor = player.currentScreenHandler.getCursorStack();
+        return cursor.isIn(ItemTags.SWORDS) ? cursor : player.getMainHandStack();
+    }
+
+    private static String letters(String s) {
+        return s.replaceAll("[^\\p{L}]", "");
+    }
+
+    static boolean isZmianki(HandledScreen<?> screen) {
+        return letters(screen.getTitle().getString()).equals(letters(Config.INSTANCE.title));
+    }
+
+    static boolean inRange(Double p) {
+        return p != null && p >= Config.INSTANCE.min && p <= Config.INSTANCE.max;
+    }
+
+    public static void mark(HandledScreen<?> screen, Slot slot, PlayerEntity player) {
+        if (slot == null || slot.inventory instanceof PlayerInventory) {
+            player.sendMessage(Text.literal("§cNajedź na przycisk losowania i wciśnij K"), false);
+            return;
+        }
+        Config cfg = Config.INSTANCE;
+        cfg.title = screen.getTitle().getString();
+        cfg.slot = slot.id;
+        cfg.save();
+        player.sendMessage(Text.literal("§aZapisano przycisk losowania"), false);
     }
 
     public static boolean shouldBlock(int slotId, PlayerEntity player) {
         Config cfg = Config.INSTANCE;
+        if (!cfg.enabled || slotId != cfg.slot) return false;
         if (!(MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen)) return false;
-        String title = screen.getTitle().getString();
-        lastTitle = title;
-        if (!cfg.enabled || !title.toLowerCase().contains(cfg.title.toLowerCase())) return false;
+        if (!isZmianki(screen)) return false;
 
-        var slots = player.currentScreenHandler.slots;
-        if (slotId < 0 || slotId >= slots.size()) return false;
-        Slot clicked = slots.get(slotId);
-        // własny ekwipunek i sam miecz zawsze można klikać
-        if (clicked.inventory instanceof PlayerInventory || clicked.getStack().isIn(ItemTags.SWORDS)) return false;
-
-        ItemStack sword = null;
-        for (Slot s : slots) {
-            if (!(s.inventory instanceof PlayerInventory) && s.getStack().isIn(ItemTags.SWORDS)) {
-                sword = s.getStack();
-                break;
-            }
+        ItemStack sword = findSword(player);
+        boolean found = sword.isIn(ItemTags.SWORDS);
+        Double p = found ? percent(sword) : null;
+        if (inRange(p)) {
+            player.sendMessage(Text.literal("§aZatrzymano! Miecz ma " + p + "%"), false);
+            return true;
         }
-        if (sword == null) sword = player.getMainHandStack();
-        if (!sword.isIn(ItemTags.SWORDS)) return false;
-
-        Double p = percent(sword);
-        String state = String.valueOf(sword.get(DataComponentTypes.LORE));
-        if (p != null) {
-            lastPercent = p + "%";
-            if (p >= cfg.min && p <= cfg.max) {
-                player.sendMessage(Text.literal("§aZatrzymano! Miecz ma " + p + "%"), true);
-                return true;
-            }
-        }
-        // czekamy na odpowiedź serwera, żeby szybkie klikanie nie przeskoczyło dobrego wyniku
+        // nie klikaj drugi raz, dopóki nie przyjdzie nowy wynik (albo miecz zniknął na animację)
+        String state = found ? String.valueOf(sword.get(DataComponentTypes.LORE)) + sword.getName().getString() : "";
         long now = System.currentTimeMillis();
-        if (state.equals(pending) && now < pendingUntil) return true;
-        pending = state;
-        pendingUntil = now + 1500;
+        if (now < waitUntil && (!found || state.equals(before))) return true;
+        before = state;
+        waitUntil = now + 2000;
         return false;
     }
 }
