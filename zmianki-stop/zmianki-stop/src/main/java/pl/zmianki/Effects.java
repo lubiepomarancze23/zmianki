@@ -112,7 +112,6 @@ public final class Effects {
 
         tickFake(client);
         tickKills(client);
-        Duch.tick(client);
         tickWeather(client);
 
         for (PlayerEntity p : world.getPlayers()) {
@@ -123,7 +122,7 @@ public final class Effects {
     /** Tylko gracze, których i tak widzę: nic nie zdradza tych za ścianą ani skradających się. */
     static boolean visible(PlayerEntity p) {
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
-        if (me == null || p.isInvisible() || p instanceof Duch.Actor) return false;
+        if (me == null || p.isInvisible()) return false;
         return p == me || (!p.isSneaking() && me.squaredDistanceTo(p) <= 32 * 32 && me.canSee(p));
     }
 
@@ -159,7 +158,7 @@ public final class Effects {
     private static void kill(MinecraftClient client, PlayerEntity target) {
         Vec3d pos = target.getPos();
         if (!Visuals.on("kill")) return;
-        if (Visuals.opt("kill.ghost", 1, 2) == 1) Duch.spawn(client, target);
+        if (Visuals.opt("kill.ghost", 1, 2) == 1) Duch.spawn(pos);
         if (Visuals.opt("kill.burst", killDefault(0), 2) == 1) {
             Bits.burst(Visuals.opt("kill.shape", 0, 5), Visuals.color("kill.color", 4), 90,
                     pos.x, pos.y + 1, pos.z, 4, 0.11f);

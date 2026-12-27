@@ -141,6 +141,7 @@ public final class Extras {
         long now = System.currentTimeMillis();
 
         Bits.render(out, m, context.camera());
+        Duch.render(out, m, context.camera());
 
         if (Visuals.on("hat")) {
             float scale = scale("hat");
