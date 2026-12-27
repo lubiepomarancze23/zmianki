@@ -52,7 +52,7 @@ public class SpaceMenuScreen extends Screen {
     private int scroll;
 
     public SpaceMenuScreen() {
-        super(Text.literal("★ MENU ★"));
+        super(Text.literal("MENU"));
     }
 
     /** Gracze z odliczaniem oraz widoczni w promieniu 30 kratek. */

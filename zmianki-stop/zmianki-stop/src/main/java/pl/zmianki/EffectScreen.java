@@ -65,7 +65,7 @@ public class EffectScreen extends Screen {
     private int row;
 
     public EffectScreen(Screen parent, String id, String name) {
-        super(Text.literal("✦ " + name + " ✦"));
+        super(Text.literal(name));
         this.parent = parent;
         this.id = id;
     }
