@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.world.ClientWorld;
@@ -38,7 +39,6 @@ public final class Effects {
             "entity.arrow.hit_player", "block.anvil.land", "entity.cat.ambient",
             "entity.chicken.egg", "block.amethyst_block.chime", "block.glass.break"};
 
-    private static final Map<UUID, Vec3d> LAST_POS = new HashMap<>();
     /** Gracze, których ostatnio uderzyłem: czas ostatniego ciosu. */
     private static final Map<PlayerEntity, Long> HIT = new HashMap<>();
 
@@ -55,6 +55,7 @@ public final class Effects {
     private static long fakeRespawn;
 
     static void init() {
+        Shapes.init();
         ClientTickEvents.END_CLIENT_TICK.register(Effects::tick);
         AttackEntityCallback.EVENT.register((player, w, hand, entity, hit) -> {
             MinecraftClient client = MinecraftClient.getInstance();
@@ -93,7 +94,7 @@ public final class Effects {
             world = client.world;
             fake = null;
             weatherForced = false;
-            LAST_POS.clear();
+            Shapes.clear();
             HIT.clear();
         }
         if (world == null || client.player == null || client.isPaused()) return;
@@ -104,20 +105,19 @@ public final class Effects {
         tickWeather(client);
 
         for (PlayerEntity p : world.getPlayers()) {
-            Vec3d pos = p.getPos();
-            Vec3d last = LAST_POS.put(p.getUuid(), pos);
-            // tylko ci, których i tak widzę: nic nie zdradza graczy za ścianą ani skradających się
-            if (p != client.player && (p.isInvisible() || p.isSneaking()
-                    || client.player.squaredDistanceTo(p) > 32 * 32 || !client.player.canSee(p))) continue;
-            if (p == client.player && p.isInvisible()) continue;
-            boolean moving = last != null && (Math.abs(pos.x - last.x) > 0.03 || Math.abs(pos.z - last.z) > 0.03);
-            if (Visuals.on("trail") && moving && allowed("trail", p == client.player)) trail(pos);
-            if (Visuals.on("aura") && allowed("aura", p == client.player)) aura(client, p, pos);
+            if (Visuals.on("trail") && visible(p) && allowed("trail", p == client.player)) Shapes.step(p);
         }
     }
 
+    /** Tylko gracze, których i tak widzę: nic nie zdradza tych za ścianą ani skradających się. */
+    static boolean visible(PlayerEntity p) {
+        ClientPlayerEntity me = MinecraftClient.getInstance().player;
+        if (me == null || p.isInvisible()) return false;
+        return p == me || (!p.isSneaking() && me.squaredDistanceTo(p) <= 32 * 32 && me.canSee(p));
+    }
+
     /** 0 = wszyscy, 1 = tylko ja, 2 = tylko inni. */
-    private static boolean allowed(String id, boolean me) {
+    static boolean allowed(String id, boolean me) {
         int who = Visuals.opt(id + ".who", 0, 3);
         return who == 0 || (who == 1) == me;
     }
@@ -128,61 +128,6 @@ public final class Effects {
 
     private static void particle(ParticleEffect p, double x, double y, double z) {
         world.addParticle(p, x, y, z, 0, 0, 0);
-    }
-
-    private static void trail(Vec3d pos) {
-        int count = 1 + Visuals.opt("trail.amount", 1, 3) * 2;
-        int style = Visuals.opt("trail.style", 0, 6);
-        for (int i = 0; i < count; i++) {
-            double x = pos.x + (R.nextDouble() - 0.5) * 0.5;
-            double z = pos.z + (R.nextDouble() - 0.5) * 0.5;
-            ParticleEffect p = switch (style) {
-                case 1 -> ParticleTypes.FLAME;
-                case 2 -> ParticleTypes.HEART;
-                case 3 -> ParticleTypes.END_ROD;
-                case 4 -> ParticleTypes.SOUL_FIRE_FLAME;
-                case 5 -> ParticleTypes.CHERRY_LEAVES;
-                default -> dust("trail", 0, 1f);
-            };
-            particle(p, x, pos.y + 0.1 + R.nextDouble() * 0.15, z);
-        }
-    }
-
-    private static void aura(MinecraftClient client, PlayerEntity p, Vec3d pos) {
-        int style = Visuals.opt("aura.style", 0, 4);
-        // w pierwszej osobie u siebie tylko pierścień, żeby nic nie zasłaniało widoku
-        if (p == client.player && client.options.getPerspective().isFirstPerson() && style != 0) return;
-        if (ticks % 2 != 0) return;
-        double r = new double[]{0.6, 0.85, 1.2}[Visuals.opt("aura.size", 1, 3)];
-        ParticleEffect d = dust("aura", 1, 0.8f);
-        double t = ticks * 0.15;
-        switch (style) {
-            case 0 -> { // pierścień
-                for (int i = 0; i < 12; i++) {
-                    double a = t + i * Math.PI / 6;
-                    particle(d, pos.x + Math.cos(a) * r, pos.y + 0.1, pos.z + Math.sin(a) * r);
-                }
-            }
-            case 1 -> { // spirala
-                for (int i = 0; i < 4; i++) {
-                    double a = t + i * Math.PI / 2;
-                    particle(d, pos.x + Math.cos(a) * r, pos.y + (ticks % 40) / 20.0, pos.z + Math.sin(a) * r);
-                }
-            }
-            case 2 -> { // orbita
-                for (int i = 0; i < 2; i++) {
-                    double a = t * 2 + i * Math.PI;
-                    particle(ParticleTypes.END_ROD, pos.x + Math.cos(a) * r, pos.y + 1, pos.z + Math.sin(a) * r);
-                    particle(d, pos.x + Math.cos(a) * r, pos.y + 1, pos.z + Math.sin(a) * r);
-                }
-            }
-            default -> { // korona
-                for (int i = 0; i < 10; i++) {
-                    double a = t + i * Math.PI / 5;
-                    particle(d, pos.x + Math.cos(a) * 0.4, pos.y + p.getHeight() + 0.3, pos.z + Math.sin(a) * 0.4);
-                }
-            }
-        }
     }
 
     private static void tickKills(MinecraftClient client) {

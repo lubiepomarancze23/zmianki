@@ -31,10 +31,11 @@ public class EffectScreen extends Screen {
             case "keys" -> new Option[]{color(0), o("Rozmiar", "size", 2, SIZE_NAMES),
                     o("Pozycja", "pos", 0, "Lewa góra", "Prawa góra", "Lewy dół", "Prawy dół")};
             case "trail" -> new Option[]{
-                    o("Styl", "style", 0, "Pył", "Ogień", "Serca", "Blask", "Dusze", "Płatki"),
-                    color(0), o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"), o("Kto", "who", 0, WHO)};
+                    o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Śnieżynki", "Fale"),
+                    color(0), o("Gęstość", "amount", 1, "Mała", "Średnia", "Duża"),
+                    o("Długość", "life", 1, "Krótka", "Średnia", "Długa"), o("Kto", "who", 0, WHO)};
             case "aura" -> new Option[]{
-                    o("Styl", "style", 0, "Pierścień", "Spirala", "Orbita", "Korona"),
+                    o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"),
                     color(1), o("Rozmiar", "size", 1, "Mała", "Średnia", "Duża"), o("Kto", "who", 0, WHO)};
             case "kill" -> new Option[]{
                     o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"), color(4)};
