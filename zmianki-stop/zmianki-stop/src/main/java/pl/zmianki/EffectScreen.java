@@ -49,6 +49,71 @@ public class EffectScreen extends Screen {
                     o("Rozmiar", "size", 1, "Mały", "Sredni", "Duży", "Ogromny"),
                     o("Przerwa", "gap", 1, "Brak", "Mała", "Srednia", "Duża")};
             case "fake" -> new Option[]{o("Zachowanie", "move", 0, "Stoi", "Chodzi w kółko")};
+            case "marker" -> new Option[]{
+                    color(6),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Kształt", "style", 0, "Iks", "Plus"),
+                    o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
+            case "damage" -> new Option[]{
+                    color(4),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
+            case "particles" -> new Option[]{
+                    o("Wzór", "style", 0, "Pył", "Kryty", "Magia", "Serca", "Ogień"),
+                    color(0),
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+            case "bubbles" -> new Option[]{
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
+                    o("Rozrzut", "spread", 1, "Mały", "Średni", "Duży")};
+            case "esp" -> new Option[]{
+                    color(4),
+                    o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala"),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
+            case "totem" -> new Option[]{
+                    color(5),
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+            case "targethud" -> new Option[]{
+                    color(0),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Pozycja", "pos", 0, "Przy celowniku", "Na dole", "Lewa strona")};
+            case "combo" -> new Option[]{
+                    color(5),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Przerwa", "time", 1, "Krótko", "Średnio", "Długo")};
+            case "ring" -> new Option[]{
+                    color(1),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Grubość", "thick", 1, "Cienki", "Normalny", "Gruby")};
+            case "watermark" -> new Option[]{
+                    color(0),
+                    o("Treść", "mode", 0, "Nazwa i FPS", "Nazwa", "FPS"),
+                    o("Pozycja", "pos", 0, "Środek", "Lewa góra", "Prawa góra")};
+            case "potions" -> new Option[]{
+                    color(6),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Pozycja", "pos", 0, "Lewa", "Prawa")};
+            case "jumpcircle" -> new Option[]{
+                    color(1),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
+            case "jumpfx" -> new Option[]{
+                    color(1),
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+            case "ambient" -> new Option[]{
+                    o("Wzór", "style", 0, "Pył", "Gwiazdki", "Płatki", "Dusze"),
+                    color(0),
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+            case "hat" -> new Option[]{
+                    color(4),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    o("Kto", "who", 0, WHO)};
+            case "swing" -> new Option[]{
+                    o("Szybkość", "speed", 2, "Szybka", "Średnia", "Wolna", "Bardzo wolna")};
+            case "hurtcam" -> new Option[]{
+                    o("Ramki po ciosie", "flash", 0, "Wyłączone", "Cienkie", "Grube"),
+                    color(4)};
+            case "bright" -> new Option[]{
+                    o("Kiedy", "when", 0, "Zawsze", "Tylko pod dachem")};
             default -> new Option[0];
         };
     }

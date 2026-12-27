@@ -96,6 +96,7 @@ public final class Visuals {
     static void init() {
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> hud(ctx));
         Effects.init();
+        Extras.init();
     }
 
     private static void hud(DrawContext ctx) {
@@ -104,6 +105,7 @@ public final class Visuals {
         int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
         if (customCrosshair()) crosshair(ctx, w / 2, h / 2);
         if (on("keys")) keys(ctx, client, w, h);
+        Extras.hud(ctx, client, w, h);
         if (S.percent && client.targetedEntity instanceof PlayerEntity other && !other.isInvisible()) {
             ItemStack sword = other.getMainHandStack();
             Double p = sword.isIn(ItemTags.SWORDS) ? Guard.percent(sword) : null;

@@ -62,6 +62,7 @@ public final class Effects {
             if (player != client.player) return ActionResult.PASS;
             if (fake != null && entity == fake) {
                 hitSound(client);
+                Extras.attack(entity);
                 hitFake(client);
                 return ActionResult.FAIL; // serwer nic o nim nie wie, więc nic nie wysyłamy
             }
@@ -69,6 +70,7 @@ public final class Effects {
                 hitSound(client);
                 HIT.put(target, System.currentTimeMillis());
             }
+            Extras.attack(entity);
             return ActionResult.PASS;
         });
         UseEntityCallback.EVENT.register((player, w, hand, entity, hit) ->

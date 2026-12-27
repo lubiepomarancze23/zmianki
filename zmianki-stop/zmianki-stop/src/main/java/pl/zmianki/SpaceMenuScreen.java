@@ -34,7 +34,25 @@ public class SpaceMenuScreen extends Screen {
             {"trail", "Slady", "Wzory pod nogami"}, {"aura", "Aury", "Kręgi i skrzydła"},
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
             {"sky", "Niebo", "Kolor i pora dnia"}, {"weather", "Pogoda", "Deszcz, snieg i inne"},
-            {"fake", "FakePlayer", "Manekin do testów"}};
+            {"fake", "FakePlayer", "Manekin do testów"},
+            {"marker", "Hit Marker", "Znacznik trafienia"},
+            {"damage", "Obrażenia", "Liczby obrażeń"},
+            {"particles", "Hit Particles", "Cząsteczki po ciosie"},
+            {"bubbles", "Hit Bubbles", "Bąbelki po ciosie"},
+            {"esp", "Target ESP", "Krąg na widocznym celu"},
+            {"totem", "Totem Pop", "Efekt pękniętego totemu"},
+            {"targethud", "Target HUD", "Życie przeciwnika"},
+            {"combo", "Combo", "Licznik ciosów"},
+            {"ring", "Cooldown Ring", "Ładowanie ataku"},
+            {"watermark", "Watermark", "Nazwa i FPS"},
+            {"potions", "Mikstury", "Efekty i czas"},
+            {"jumpcircle", "Jump Circles", "Kręgi po skoku"},
+            {"jumpfx", "Jump Particles", "Cząsteczki po skoku"},
+            {"ambient", "Ambient", "Cząsteczki wokół"},
+            {"hat", "China Hat", "Kapelusz nad głową"},
+            {"swing", "Animacje", "Szybkość machania"},
+            {"hurtcam", "No Hurt Cam", "Bez trzęsienia kamery"},
+            {"bright", "Fullbright", "Jasno w ciemności"}};
 
     private static final Identifier LOGO = Identifier.of("zmianki", "textures/gui/logo.png");
 
@@ -50,6 +68,7 @@ public class SpaceMenuScreen extends Screen {
 
     private Map<UUID, String> shown = new LinkedHashMap<>();
     private int scroll;
+    private static int effectRow;
 
     public SpaceMenuScreen() {
         super(Text.literal("MENU"));
@@ -113,9 +132,10 @@ public class SpaceMenuScreen extends Screen {
 
         int x = left + SIDE + 8, y = top + 38;
         if (tab == 1) {
-            for (int i = 0; i < EFFECTS.length; i++) {
+            for (int i = effectRow * 2; i < EFFECTS.length && i < effectRow * 2 + 10; i++) {
+                int n = i - effectRow * 2;
                 String id = EFFECTS[i][0], name = EFFECTS[i][1];
-                addDrawableChild(new Card(x + (i % 2) * 146, y + (i / 2) * 39, 142, 35, i, id, name, EFFECTS[i][2],
+                addDrawableChild(new Card(x + (n % 2) * 146, y + (n / 2) * 39, 142, 35, n, id, name, EFFECTS[i][2],
                         () -> id.equals("fake") ? Effects.fakeOn : Visuals.on(id),
                         () -> {
                             if (id.equals("fake")) Effects.fakeOn = !Effects.fakeOn;
@@ -160,6 +180,12 @@ public class SpaceMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (tab == 1 && vertical != 0) {
+            int max = (EFFECTS.length + 1) / 2 - 5;
+            effectRow = Math.max(0, Math.min(effectRow - (int) Math.signum(vertical), max));
+            clearAndInit();
+            return true;
+        }
         if (tab == 0 && vertical != 0) {
             scroll = Math.max(0, Math.min(scroll - (int) Math.signum(vertical), shown.size() - ROWS));
             clearAndInit();
