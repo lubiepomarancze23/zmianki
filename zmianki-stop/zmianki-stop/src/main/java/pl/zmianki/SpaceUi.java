@@ -13,9 +13,15 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 
-/** Wspólny kosmiczny wygląd: tło, gwiazdy, panel, przyciski i suwaki. */
+import java.util.HashMap;
+import java.util.Map;
+
+/** Wspólny wygląd: tło, panel, animacje, przyciski i suwaki. */
 final class SpaceUi {
-    private static final float[][] STARS = new float[180][4];
+    private static final float[][] STARS = new float[90][4];
+    /** Drugi kolor gradientu dla każdego koloru z listy (poza tęczą). */
+    private static final int[] SECOND = {0x22D3EE, 0x6366F1, 0xA855F7, 0x22D3EE, 0xFF9F43, 0xFF6B6B, 0x94A3B8};
+    private static final Map<String, float[]> ANIM = new HashMap<>();
 
     static {
         Random r = new Random(1337);
@@ -27,65 +33,106 @@ final class SpaceUi {
         }
     }
 
-    static void background(DrawContext ctx, int width, int height, int panelW, int panelH) {
-        ctx.fillGradient(0, 0, width, height, 0xF0050414, 0xF01A0B33);
-
-        double time = Util.getMeasuringTimeMs() / 1000.0;
-        for (float[] s : STARS) {
-            int x = (int) (s[0] * width);
-            int y = (int) ((s[1] * height + time * s[2] * 6) % height);
-            int alpha = 80 + (int) (175 * (0.5 + 0.5 * Math.sin(time * 2 * s[2] + s[3])));
-            int size = s[2] > 1.7f ? 2 : 1;
-            ctx.fill(x, y, x + size, y + size, (alpha << 24) | 0xFFFFFF);
-        }
-
-        // spadająca gwiazda co 4 sekundy
-        double phase = time % 4.0;
-        if (phase < 0.8) {
-            int x = (int) (width * (0.1 + phase * 0.6));
-            int y = (int) (height * (0.05 + phase * 0.3));
-            for (int i = 0; i < 20; i++) {
-                ctx.fill(x - i * 3, y - i, x - i * 3 + 2, y - i + 1, ((255 - i * 12) << 24) | 0xBFE9FF);
-            }
-        }
-
-        int left = (width - panelW) / 2, top = (height - panelH) / 2;
-        int right = left + panelW, bottom = top + panelH;
-        ctx.fillGradient(left, top, right, bottom, 0xC0120B2E, 0xC0061A33);
-        ctx.fillGradient(left, top + panelH / 2, right, bottom, 0x00000000, 0x405B2A86);
-        for (int x = 0; x < panelW; x++) {
-            float t = x / (float) panelW;
-            ctx.fill(left + x, top, left + x + 1, top + 2, mix(0xFF7B2FF7, 0xFF22D3EE, t));
-            ctx.fill(left + x, bottom - 2, left + x + 1, bottom, mix(0xFF22D3EE, 0xFF7B2FF7, t));
-        }
+    static int accent() {
+        return Visuals.color("gui.color", 0);
     }
 
-    private static int mix(int a, int b, float t) {
+    static int accent2() {
+        int i = Visuals.opt("gui.color", 0, Visuals.COLOR_NAMES.length);
+        if (i < SECOND.length) return SECOND[i];
+        float hue = ((System.currentTimeMillis() + 900) % 3000) / 3000f;
+        return MathHelper.hsvToRgb(hue, 0.8f, 1f) & 0xFFFFFF;
+    }
+
+    static int alpha(int rgb, int a) {
+        return (MathHelper.clamp(a, 0, 255) << 24) | (rgb & 0xFFFFFF);
+    }
+
+    static int mix(int a, int b, float t) {
         int r = (int) (((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
         int g = (int) (((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
         int bl = (int) ((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
-    private static void box(DrawContext ctx, int x, int y, int w, int h, boolean lit) {
-        ctx.fill(x, y, x + w, y + h, lit ? 0xFF7B2FF7 : 0xFF3B2F6B);
-        ctx.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1,
-                lit ? 0xFF2E1A66 : 0xFF140F2E, lit ? 0xFF123A5C : 0xFF0B1026);
+    /** Wartość płynnie dążąca do celu; przeżywa przebudowę ekranu. */
+    static float anim(String key, float target) {
+        long now = Util.getMeasuringTimeMs();
+        float[] v = ANIM.computeIfAbsent(key, k -> new float[]{target, now % 1_000_000});
+        float dt = MathHelper.clamp((now % 1_000_000) - v[1], 0, 100);
+        v[1] = now % 1_000_000;
+        v[0] += (target - v[0]) * (float) (1 - Math.exp(-dt / 60.0));
+        return v[0];
     }
 
-    private static void label(DrawContext ctx, Text text, int x, int y, int w, int h, boolean lit) {
-        ctx.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, text,
-                x + w / 2, y + (h - 8) / 2, lit ? 0xFF7DF9FF : 0xFFCFCFF5);
+    /** Prostokąt z zaokrąglonymi rogami. */
+    static void round(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        for (int i = 0; i < r; i++) {
+            double d = r - i - 0.5;
+            int in = r - (int) Math.round(Math.sqrt(r * r - d * d));
+            ctx.fill(x + in, y + i, x + w - in, y + i + 1, color);
+            ctx.fill(x + in, y + h - i - 1, x + w - in, y + h - i, color);
+        }
+        ctx.fill(x, y + r, x + w, y + h - r, color);
+    }
+
+    /** Zaokrąglone pole z cienką ramką. */
+    static void box(DrawContext ctx, int x, int y, int w, int h, int r, int border, int fill) {
+        round(ctx, x, y, w, h, r, border);
+        round(ctx, x + 1, y + 1, w - 2, h - 2, r - 1, fill);
+    }
+
+    static void text(DrawContext ctx, String text, int x, int y, float scale, int color) {
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(x, y, 0);
+        ctx.getMatrices().scale(scale, scale, 1);
+        ctx.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, text, 0, 0, color);
+        ctx.getMatrices().pop();
+    }
+
+    /** Przełącznik; t od 0 (wyłączony) do 1 (włączony). */
+    static void toggle(DrawContext ctx, int x, int y, float t) {
+        round(ctx, x, y, 20, 10, 5, mix(0xFF2A2A40, 0xFF000000 | accent(), t));
+        round(ctx, x + 1 + Math.round(t * 10), y + 1, 8, 8, 4, 0xFFFFFFFF);
+    }
+
+    static void background(DrawContext ctx, int width, int height, int panelW, int panelH) {
+        // z zapasem, żeby animacja otwierania nie odsłaniała brzegów
+        ctx.fillGradient(-width, -height, width * 2, height * 2, 0xB0070710, 0xD00C0A1C);
+
+        double time = Util.getMeasuringTimeMs() / 1000.0;
+        for (float[] s : STARS) {
+            int x = (int) (s[0] * width + Math.sin(time * 0.4 + s[3]) * 12);
+            int y = (int) (height - ((s[1] * height + time * s[2] * 7) % height));
+            int a = 30 + (int) (90 * (0.5 + 0.5 * Math.sin(time * s[2] + s[3])));
+            int size = s[2] > 1.5f ? 2 : 1;
+            ctx.fill(x, y, x + size, y + size, alpha(s[2] > 1 ? accent() : accent2(), a));
+        }
+
+        int left = (width - panelW) / 2, top = (height - panelH) / 2;
+        // poświata wokół panelu
+        for (int i = 6; i >= 1; i--) {
+            round(ctx, left - i, top - i, panelW + i * 2, panelH + i * 2, 8 + i, alpha(accent(), 9));
+        }
+        box(ctx, left, top, panelW, panelH, 8, 0xFF26243F, 0xF20E0D18);
+        // płynący gradient na górze
+        for (int x = 8; x < panelW - 8; x++) {
+            float t = (float) (0.5 + 0.5 * Math.sin(x / 55.0 - time * 2));
+            ctx.fill(left + x, top, left + x + 1, top + 2, mix(0xFF000000 | accent(), 0xFF000000 | accent2(), t));
+        }
     }
 
     static final class Button extends PressableWidget {
         private final BooleanSupplier selected;
         private final Runnable action;
+        private final String key;
 
         Button(int x, int y, int w, int h, Text text, BooleanSupplier selected, Runnable action) {
             super(x, y, w, h, text);
             this.selected = selected;
             this.action = action;
+            this.key = "button." + x + "." + y;
         }
 
         private Runnable rightAction;
@@ -112,9 +159,22 @@ final class SpaceUi {
 
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
-            boolean lit = selected.getAsBoolean() || isSelected();
-            box(ctx, getX(), getY(), getWidth(), getHeight(), lit);
-            label(ctx, getMessage(), getX(), getY(), getWidth(), getHeight(), lit);
+            float h = anim(key, isHovered() || selected.getAsBoolean() ? 1 : 0);
+            box(ctx, getX(), getY(), getWidth(), getHeight(), 6,
+                    mix(0xFF26243F, 0xFF000000 | accent(), h), mix(0xFF15141F, 0xFF201D33, h));
+            var font = MinecraftClient.getInstance().textRenderer;
+            int ty = getY() + (getHeight() - 8) / 2;
+            String raw = getMessage().getString();
+            int split = raw.indexOf(": §e");
+            if (split >= 0) { // nazwa po lewej, wartość po prawej
+                String value = "‹ " + raw.substring(split + 4) + " ›";
+                ctx.drawTextWithShadow(font, raw.substring(0, split), getX() + 9, ty, 0xFFCFCFE8);
+                ctx.drawTextWithShadow(font, value, getX() + getWidth() - 9 - font.getWidth(value), ty,
+                        0xFF000000 | accent2());
+            } else {
+                ctx.drawCenteredTextWithShadow(font, getMessage(), getX() + getWidth() / 2, ty,
+                        mix(0xFFCFCFE8, 0xFFFFFFFF, h));
+            }
         }
 
         @Override
@@ -137,11 +197,13 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            box(ctx, x, y, w, h, isSelected());
-            int knob = x + 2 + (int) (value * (w - 10));
-            ctx.fillGradient(x + 2, y + 2, knob, y + h - 2, 0x807B2FF7, 0x8022D3EE);
-            ctx.fill(knob, y + 1, knob + 6, y + h - 1, 0xFF7DF9FF);
-            label(ctx, getMessage(), x, y, w, h, isSelected());
+            box(ctx, x, y, w, h, 6, isHovered() ? 0xFF000000 | accent() : 0xFF26243F, 0xFF15141F);
+            ctx.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, getMessage(),
+                    x + w / 2, y + 4, 0xFFFFFFFF);
+            int fill = (int) (value * (w - 16));
+            round(ctx, x + 8, y + h - 7, w - 16, 3, 1, 0xFF2A2A40);
+            round(ctx, x + 8, y + h - 7, Math.max(2, fill), 3, 1, 0xFF000000 | accent());
+            round(ctx, x + 5 + fill, y + h - 9, 7, 7, 3, 0xFFFFFFFF);
         }
 
         @Override

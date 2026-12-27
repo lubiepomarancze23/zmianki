@@ -8,28 +8,36 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Główne menu z zakładkami Bomba Mod, Visuals i Cheaty. */
 public class SpaceMenuScreen extends Screen {
-    private static final int PANEL_W = 320, PANEL_H = 232;
-    private static final int ROWS = 7, RANGE = 30;
+    private static final int PANEL_W = 400, PANEL_H = 244, SIDE = 96;
+    private static final int ROWS = 8, RANGE = 30;
     private static final long TIME = 60_000, BOOM = 3_000;
 
     /** 0 = Bomba Mod, 1 = Visuals, 2 = Cheaty. */
     private static int tab = 0;
 
+    /** id, nazwa, krótki opis */
     private static final String[][] EFFECTS = {
-            {"hit", "Dźwięki trafień"}, {"keys", "Klawisze WSAD"},
-            {"trail", "Ślady kroków"}, {"aura", "Aury"},
-            {"kill", "Efekt zabicia"}, {"cross", "Celownik"},
-            {"sky", "Niebo"}, {"weather", "Pogoda"},
-            {"fake", "FakePlayer"}};
+            {"hit", "Hit Sounds", "Dźwięk przy trafieniu"}, {"keys", "Keystrokes", "Klawisze na ekranie"},
+            {"trail", "Ślady", "Wzory pod nogami"}, {"aura", "Aury", "Kręgi i skrzydła"},
+            {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
+            {"sky", "Niebo", "Kolor i pora dnia"}, {"weather", "Pogoda", "Deszcz, śnieg i inne"},
+            {"fake", "FakePlayer", "Manekin do testów"}};
+
+    private static final String[] TABS = {"Bomba Mod", "Visuals", "Cheaty"};
+
+    private long openedAt = -1;
+    private static long tabAt;
 
     /** Odliczania działają dalej po zamknięciu menu. */
     private static final Map<UUID, Bomb> BOMBS = new LinkedHashMap<>();
@@ -69,45 +77,66 @@ public class SpaceMenuScreen extends Screen {
         return client.getNetworkHandler() == null ? null : client.getNetworkHandler().getPlayerListEntry(id);
     }
 
+    private int left() {
+        return (width - PANEL_W) / 2;
+    }
+
+    private int top() {
+        return (height - PANEL_H) / 2;
+    }
+
+    private static void switchTab(int next) {
+        if (tab != next) tabAt = Util.getMeasuringTimeMs();
+        tab = next;
+    }
+
     @Override
     protected void init() {
-        int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
-        addDrawableChild(new SpaceUi.Button(left + 16, top + 28, 94, 20, Text.literal("● Bomba Mod"),
-                () -> tab == 0, () -> { tab = 0; clearAndInit(); }));
-        addDrawableChild(new SpaceUi.Button(left + 113, top + 28, 94, 20, Text.literal("✦ Visuals"),
-                () -> tab == 1, () -> { tab = 1; clearAndInit(); }));
-        addDrawableChild(new SpaceUi.Button(left + 210, top + 28, 94, 20, Text.literal("☄ Cheaty"),
-                () -> tab == 2, () -> { tab = 2; clearAndInit(); }));
+        if (openedAt < 0) {
+            openedAt = Util.getMeasuringTimeMs();
+            tabAt = openedAt;
+        }
+        int left = left(), top = top();
+        for (int i = 0; i < TABS.length; i++) {
+            addDrawableChild(new NavButton(left + 8, top + 42 + i * 24, i));
+        }
+        addDrawableChild(new SpaceUi.Button(left + 8, top + PANEL_H - 52, SIDE - 16, 18, Text.literal("● Motyw"),
+                () -> false, () -> {
+                    int n = Visuals.opt("gui.color", 0, Visuals.COLOR_NAMES.length);
+                    Visuals.S.set("gui.color", (n + 1) % Visuals.COLOR_NAMES.length);
+                    Visuals.S.save();
+                }));
 
+        int x = left + SIDE + 8, y = top + 38;
         if (tab == 1) {
             for (int i = 0; i < EFFECTS.length; i++) {
                 String id = EFFECTS[i][0], name = EFFECTS[i][1];
-                boolean on = id.equals("fake") ? Effects.fakeOn : Visuals.on(id);
-                addDrawableChild(new SpaceUi.Button(left + 16 + (i % 2) * 146, top + 58 + (i / 2) * 28, 142, 24,
-                        Text.literal((on ? "§a● " : "§7○ ") + name), () -> on, () -> {
+                addDrawableChild(new Card(x + (i % 2) * 146, y + (i / 2) * 39, 142, 35, i, id, name, EFFECTS[i][2],
+                        () -> id.equals("fake") ? Effects.fakeOn : Visuals.on(id),
+                        () -> {
                             if (id.equals("fake")) Effects.fakeOn = !Effects.fakeOn;
                             else Visuals.toggle(id);
-                            clearAndInit();
-                        }).onRight(() -> client.setScreen(new EffectScreen(this, id, name))));
+                        },
+                        () -> client.setScreen(new EffectScreen(this, id, name))));
             }
             return;
         }
 
         if (tab == 2) {
-            boolean on = Config.INSTANCE.enabled;
-            addDrawableChild(new SpaceUi.Button(left + 16, top + 60, 288, 24,
-                    Text.literal((on ? "§a● " : "§7○ ") + "Zmianki"), () -> on, () -> {
-                        Config.INSTANCE.enabled = !on;
+            addDrawableChild(new Card(x, y, 288, 35, 0, "zmianki", "Zmianki", "Blokuje losowanie w wybranym zakresie",
+                    () -> Config.INSTANCE.enabled,
+                    () -> {
+                        Config.INSTANCE.enabled = !Config.INSTANCE.enabled;
                         Config.INSTANCE.save();
-                        clearAndInit();
-                    }).onRight(() -> client.setScreen(new ConfigScreen(this))));
-            Visuals.Settings c = Visuals.S;
-            addDrawableChild(new SpaceUi.Button(left + 16, top + 90, 288, 24,
-                    Text.literal((c.percent ? "§a● " : "§7○ ") + "Procenty"), () -> c.percent, () -> {
-                        c.percent = !c.percent;
-                        c.save();
-                        clearAndInit();
-                    }).onRight(() -> client.setScreen(new EffectScreen(this, "percent", "Procenty"))));
+                    },
+                    () -> client.setScreen(new ConfigScreen(this))));
+            addDrawableChild(new Card(x, y + 39, 288, 35, 1, "percent", "Procenty", "Procent z miecza pod celownikiem",
+                    () -> Visuals.S.percent,
+                    () -> {
+                        Visuals.S.percent = !Visuals.S.percent;
+                        Visuals.S.save();
+                    },
+                    () -> client.setScreen(new EffectScreen(this, "percent", "Procenty"))));
             return;
         }
 
@@ -116,7 +145,7 @@ public class SpaceMenuScreen extends Screen {
         List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             Map.Entry<UUID, String> e = list.get(scroll + i);
-            addDrawableChild(new BombButton(left + 218, top + 56 + i * 24, e.getKey(), e.getValue()));
+            addDrawableChild(new BombButton(left + PANEL_W - 74, y + i * 25, e.getKey(), e.getValue()));
         }
     }
 
@@ -138,32 +167,149 @@ public class SpaceMenuScreen extends Screen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
-        if (tab == 1) {
-            ctx.drawCenteredTextWithShadow(textRenderer, "Lewy: włącz / wyłącz   Prawy: ustawienia",
-                    width / 2, (height - PANEL_H) / 2 + PANEL_H - 24, 0xFF8B8BB5);
+        int left = left(), top = top();
+        double time = Util.getMeasuringTimeMs() / 1000.0;
+
+        // pasek boczny
+        ctx.fill(left + SIDE, top + 8, left + SIDE + 1, top + PANEL_H - 8, 0xFF26243F);
+        SpaceUi.text(ctx, "✦ ZMIANKI", left + 12, top + 14, 1.1f,
+                SpaceUi.mix(0xFF000000 | SpaceUi.accent(), 0xFF000000 | SpaceUi.accent2(),
+                        (float) (0.5 + 0.5 * Math.sin(time * 2))));
+        SpaceUi.text(ctx, "klient visuals", left + 12, top + 27, 0.7f, 0xFF6F6D90);
+
+        // podświetlenie przesuwa się do wybranej zakładki
+        int glide = Math.round(SpaceUi.anim("nav", tab * 24));
+        SpaceUi.round(ctx, left + 8, top + 42 + glide, SIDE - 16, 20, 6, SpaceUi.alpha(SpaceUi.accent(), 60));
+        SpaceUi.round(ctx, left + 8, top + 46 + glide, 2, 12, 1, 0xFF000000 | SpaceUi.accent());
+
+        if (client.player != null) {
+            PlayerListEntry me = entry(client.player.getUuid());
+            if (me != null) PlayerSkinDrawer.draw(ctx, me.getSkinTextures(), left + 10, top + PANEL_H - 26, 16);
+            SpaceUi.text(ctx, client.player.getName().getString(), left + 31, top + PANEL_H - 21, 0.7f, 0xFFCFCFE8);
         }
+
+        // nagłówek
+        int x = left + SIDE + 8;
+        SpaceUi.text(ctx, TABS[tab], x, top + 13, 1.3f, 0xFFFFFFFF);
+        String hint = tab == 0 ? "lewy: start   prawy: stop" : "lewy: włącz   prawy: ustawienia";
+        SpaceUi.text(ctx, hint, left + PANEL_W - 10 - (int) (textRenderer.getWidth(hint) * 0.7f),
+                top + 16, 0.7f, 0xFF6F6D90);
+        ctx.fill(x, top + 30, left + PANEL_W - 10, top + 31, 0xFF26243F);
+
         if (tab != 0) return;
-        int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
         List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
-            int y = top + 56 + i * 24;
-            ctx.fill(left + 16, y, left + 304, y + 22, 0xFF7B2FF7);
-            ctx.fill(left + 17, y + 1, left + 303, y + 21, 0xFF140F2E);
+            int y = top + 38 + i * 25;
+            SpaceUi.box(ctx, x, y, PANEL_W - SIDE - 16, 22, 6, 0xFF26243F, 0xFF15141F);
             String nick = list.get(scroll + i).getValue();
             PlayerListEntry entry = entry(list.get(scroll + i).getKey());
-            if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), left + 21, y + 3, 16);
-            ctx.drawTextWithShadow(textRenderer, nick, left + 42, y + 7, 0xFFFFFFFF);
+            if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), x + 5, y + 3, 16);
+            ctx.drawTextWithShadow(textRenderer, nick, x + 27, y + 7, 0xFFFFFFFF);
+        }
+        if (shown.isEmpty()) {
+            ctx.drawCenteredTextWithShadow(textRenderer, "Brak graczy w promieniu 30 kratek",
+                    x + (PANEL_W - SIDE - 16) / 2, top + 120, 0xFF6F6D90);
         }
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        // płynne powiększenie przy otwieraniu
+        float t = Math.min(1f, (Util.getMeasuringTimeMs() - openedAt) / 220f);
+        float scale = 0.85f + 0.15f * (1 - (1 - t) * (1 - t) * (1 - t));
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(width / 2f, height / 2f, 0);
+        ctx.getMatrices().scale(scale, scale, 1);
+        ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
         super.render(ctx, mouseX, mouseY, delta);
-        int top = (height - PANEL_H) / 2;
-        ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, top + 12, 0xFFC4B5FD);
-        if (tab == 0 && shown.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer, "Nie widać graczy w promieniu 30 kratek",
-                    width / 2, top + 110, 0xFF8B8BB5);
+        ctx.getMatrices().pop();
+    }
+
+    /** Zakładka w pasku bocznym. */
+    private class NavButton extends PressableWidget {
+        private final int index;
+
+        NavButton(int x, int y, int index) {
+            super(x, y, SIDE - 16, 20, Text.literal(TABS[index]));
+            this.index = index;
+        }
+
+        @Override
+        public void onPress() {
+            switchTab(index);
+            SpaceMenuScreen.this.clearAndInit();
+        }
+
+        @Override
+        public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            float h = SpaceUi.anim("nav." + index, isHovered() || tab == index ? 1 : 0);
+            ctx.drawTextWithShadow(textRenderer, getMessage(), getX() + 8 + Math.round(h * 3), getY() + 6,
+                    SpaceUi.mix(0xFF8B89AC, 0xFFFFFFFF, h));
+        }
+
+        @Override
+        protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
+        }
+    }
+
+    /** Karta funkcji z przełącznikiem i przyciskiem ustawień. */
+    private class Card extends PressableWidget {
+        private final int order;
+        private final String id, name, description;
+        private final BooleanSupplier state;
+        private final Runnable flip, settings;
+
+        Card(int x, int y, int w, int h, int order, String id, String name, String description,
+             BooleanSupplier state, Runnable flip, Runnable settings) {
+            super(x, y, w, h, Text.literal(name));
+            this.order = order;
+            this.id = id;
+            this.name = name;
+            this.description = description;
+            this.state = state;
+            this.flip = flip;
+            this.settings = settings;
+        }
+
+        @Override
+        public void onPress() {
+            flip.run();
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (isMouseOver(mouseX, mouseY) && (button == 1 || button == 0 && mouseX > getX() + getWidth() - 16)) {
+                settings.run();
+                return true;
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
+
+        @Override
+        public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            // karty wjeżdżają jedna po drugiej
+            float in = Math.max(0, Math.min(1, (Util.getMeasuringTimeMs() - tabAt - order * 30) / 200f));
+            float slide = (1 - in) * (1 - in) * 24;
+            float hover = SpaceUi.anim("hover." + id, isHovered() ? 1 : 0);
+            float on = SpaceUi.anim("on." + id, state.getAsBoolean() ? 1 : 0);
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(slide, -hover, 0);
+            int border = SpaceUi.mix(SpaceUi.mix(0xFF26243F, 0xFF4A4770, hover), 0xFF000000 | SpaceUi.accent(), on * 0.8f);
+            SpaceUi.box(ctx, x, y, w, h, 7, border, SpaceUi.mix(0xFF15141F, 0xFF1D1B2D, Math.max(hover, on)));
+            SpaceUi.round(ctx, x + 5, y + 8, 2, h - 16, 1, SpaceUi.mix(0xFF3A3858, 0xFF000000 | SpaceUi.accent2(), on));
+            ctx.drawTextWithShadow(textRenderer, name, x + 12, y + 7, SpaceUi.mix(0xFFB9B7D6, 0xFFFFFFFF, on));
+            SpaceUi.text(ctx, description, x + 12, y + 22, 0.65f, 0xFF6F6D90);
+            SpaceUi.toggle(ctx, x + w - 39, y + 6, on);
+            SpaceUi.text(ctx, "•••", x + w - 14, y + 7, 0.75f, SpaceUi.mix(0xFF6F6D90, 0xFFFFFFFF, hover));
+            ctx.getMatrices().pop();
+        }
+
+        @Override
+        protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
         }
     }
 
@@ -178,7 +324,7 @@ public class SpaceMenuScreen extends Screen {
         private final String name;
 
         BombButton(int x, int y, UUID id, String name) {
-            super(x, y + 2, 84, 18, Text.literal("BOMBA"));
+            super(x, y + 2, 58, 18, Text.literal("BOMBA"));
             this.id = id;
             this.name = name;
         }
@@ -208,7 +354,7 @@ public class SpaceMenuScreen extends Screen {
                 label = ms > 0 ? (ms + 999) / 1000 + " s" : "BUM!";
                 if (ms <= 0) color = 0xFFDC2626;
             }
-            ctx.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), color);
+            SpaceUi.round(ctx, getX(), getY(), getWidth(), getHeight(), 5, color);
             ctx.drawCenteredTextWithShadow(textRenderer, label, getX() + getWidth() / 2, getY() + 5, 0xFFFFFFFF);
         }
 
