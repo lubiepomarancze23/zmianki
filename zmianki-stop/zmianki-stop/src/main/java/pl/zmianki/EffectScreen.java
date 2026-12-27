@@ -8,7 +8,6 @@ import net.minecraft.text.Text;
 public class EffectScreen extends Screen {
     private static final int PANEL_W = 240, PANEL_H = 180;
     private static final String[] SIZE_NAMES = {"Bardzo mały", "Mały", "Normalny", "Duży", "Ogromny"};
-    private static final String[] SPEED_NAMES = {"Wolno", "Normalnie", "Szybko"};
     private final Screen parent;
     private final String id;
     private int row;
@@ -22,35 +21,8 @@ public class EffectScreen extends Screen {
     @Override
     protected void init() {
         row = 0;
-        switch (id) {
-            case "ring", "ghosts", "spiral", "aura", "planets", "footring", "cape", "tail" -> {
-                option("Rozmiar", "size", 2, SIZE_NAMES);
-                option("Szybkość", "speed", 1, SPEED_NAMES);
-                color();
-            }
-            case "wings" -> {
-                option("Styl", "style", 0, new String[]{"Anioł", "Nietoperz", "Motyl"});
-                option("Rozmiar", "size", 2, SIZE_NAMES);
-                option("Szybkość", "speed", 1, SPEED_NAMES);
-                color();
-            }
-            case "hat", "halo", "tophat", "crown", "horns", "ears", "jump", "land", "marker", "percent", "dust" -> {
-                option("Rozmiar", "size", 2, SIZE_NAMES);
-                color();
-            }
-            case "hit", "kill" -> {
-                particle();
-                option("Ilość", "size", 2, SIZE_NAMES);
-            }
-            case "sound" -> option("Ton", "speed", 1, new String[]{"Niski", "Normalny", "Wysoki"});
-            case "tags" -> {
-                option("Rozmiar", "size", 2, SIZE_NAMES);
-                option("Zasięg", "range", 1, new String[]{"16 kratek", "32 kratki", "48 kratek"});
-                option("Pasek HP", "bar", 1, new String[]{"Wyłączony", "Włączony"});
-                color();
-            }
-            default -> color();
-        }
+        option("Rozmiar", "size", 2, SIZE_NAMES);
+        option("Kolor", "color", 5, Visuals.COLOR_NAMES);
         button(Text.literal("« Wróć"), this::close);
     }
 
@@ -59,19 +31,6 @@ public class EffectScreen extends Screen {
         int current = Math.floorMod(Visuals.S.get(full, def), values.length);
         button(Text.literal(label + ": §e" + values[current]), () -> {
             Visuals.S.set(full, (current + 1) % values.length);
-            Visuals.S.save();
-            clearAndInit();
-        });
-    }
-
-    private void color() {
-        option("Kolor", "color", id.equals("percent") ? 5 : 0, Visuals.COLOR_NAMES);
-    }
-
-    private void particle() {
-        int current = Math.floorMod(Visuals.S.particle, Visuals.PARTICLE_NAMES.length);
-        button(Text.literal("Cząsteczki: §e" + Visuals.PARTICLE_NAMES[current]), () -> {
-            Visuals.S.particle = (current + 1) % Visuals.PARTICLE_NAMES.length;
             Visuals.S.save();
             clearAndInit();
         });

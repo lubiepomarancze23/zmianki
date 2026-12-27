@@ -2,26 +2,59 @@ package pl.zmianki;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
+import net.minecraft.client.gui.widget.PressableWidget;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 
-import java.util.function.BooleanSupplier;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-/** Główne menu z zakładkami Visuals i Cheaty. */
+/** Główne menu z zakładkami Bomba Mod i Cheaty. */
 public class SpaceMenuScreen extends Screen {
     private static final int PANEL_W = 320, PANEL_H = 232;
-    /** Ostatnio otwarta zakładka: false = Visuals, true = Cheaty. */
-    private static boolean cheats = true;
-    /** Podstrona w Visuals: false = Efekty, true = Kosmetyki. */
-    private static boolean cosmetics = false;
+    private static final int ROWS = 7, RANGE = 30;
+    private static final long TIME = 60_000, BOOM = 3_000;
+
+    private static boolean cheats = false;
+
+    /** Odliczania działają dalej po zamknięciu menu. */
+    private static final Map<UUID, Bomb> BOMBS = new LinkedHashMap<>();
+
+    private record Bomb(String name, long end) {}
+
+    private Map<UUID, String> shown = new LinkedHashMap<>();
+    private int scroll;
 
     public SpaceMenuScreen() {
         super(Text.literal("★ MENU ★"));
     }
 
+    /** Gracze z odliczaniem oraz widoczni w promieniu 30 kratek. */
+    private Map<UUID, String> findPlayers() {
+        long now = System.currentTimeMillis();
+        BOMBS.values().removeIf(b -> now > b.end() + BOOM);
+        Map<UUID, String> found = new LinkedHashMap<>();
+        BOMBS.forEach((id, bomb) -> found.put(id, bomb.name()));
+        if (client.world == null || client.player == null) return found;
+        List<PlayerEntity> near = new ArrayList<>(client.world.getPlayers());
+        near.sort((a, b) -> a.getName().getString().compareToIgnoreCase(b.getName().getString()));
+        for (PlayerEntity p : near) {
+            if (p == client.player || p.isInvisible()
+                    || client.player.squaredDistanceTo(p) > RANGE * RANGE
+                    || !client.player.canSee(p)) continue;
+            found.putIfAbsent(p.getUuid(), p.getName().getString());
+        }
+        return found;
+    }
+
     @Override
     protected void init() {
         int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
-        addDrawableChild(new SpaceUi.Button(left + 16, top + 28, 140, 20, Text.literal("✦ Visuals"),
+        addDrawableChild(new SpaceUi.Button(left + 16, top + 28, 140, 20, Text.literal("● Bomba Mod"),
                 () -> !cheats, () -> { cheats = false; clearAndInit(); }));
         addDrawableChild(new SpaceUi.Button(left + 164, top + 28, 140, 20, Text.literal("☄ Cheaty"),
                 () -> cheats, () -> { cheats = true; clearAndInit(); }));
@@ -44,67 +77,102 @@ public class SpaceMenuScreen extends Screen {
             return;
         }
 
-        addDrawableChild(new SpaceUi.Button(left + 16, top + 54, 140, 18, Text.literal("Efekty"),
-                () -> !cosmetics, () -> { cosmetics = false; clearAndInit(); }));
-        addDrawableChild(new SpaceUi.Button(left + 164, top + 54, 140, 18, Text.literal("Kosmetyki"),
-                () -> cosmetics, () -> { cosmetics = true; clearAndInit(); }));
-
-        Visuals.Settings s = Visuals.S;
-        if (cosmetics) {
-            toggle(0, "hat", "Chiński kapelusz", () -> s.hat, () -> s.hat = !s.hat);
-            toggle(1, "tophat", "Cylinder", () -> s.tophat, () -> s.tophat = !s.tophat);
-            toggle(2, "crown", "Korona", () -> s.crown, () -> s.crown = !s.crown);
-            toggle(3, "halo", "Aureola", () -> s.halo, () -> s.halo = !s.halo);
-            toggle(4, "horns", "Rogi", () -> s.horns, () -> s.horns = !s.horns);
-            toggle(5, "ears", "Kocie uszy", () -> s.ears, () -> s.ears = !s.ears);
-            toggle(6, "wings", "Skrzydła", () -> s.wings, () -> s.wings = !s.wings);
-            toggle(7, "cape", "Peleryna", () -> s.cape, () -> s.cape = !s.cape);
-            toggle(8, "tail", "Ogon", () -> s.tail, () -> s.tail = !s.tail);
-            toggle(9, "aura", "Aura", () -> s.aura, () -> s.aura = !s.aura);
-            toggle(10, "planets", "Planety", () -> s.planets, () -> s.planets = !s.planets);
-            toggle(11, "footring", "Krąg pod nogami", () -> s.footring, () -> s.footring = !s.footring);
-        } else {
-            toggle(0, "ring", "Obręcz na celu", () -> s.ring, () -> s.ring = !s.ring);
-            toggle(1, "ghosts", "Duszki na celu", () -> s.ghosts, () -> s.ghosts = !s.ghosts);
-            toggle(2, "spiral", "Spirala na celu", () -> s.spiral, () -> s.spiral = !s.spiral);
-            toggle(3, "hit", "Cząsteczki ciosu", () -> s.hit, () -> s.hit = !s.hit);
-            toggle(4, "kill", "Wybuch po zabiciu", () -> s.kill, () -> s.kill = !s.kill);
-            toggle(5, "trail", "Smuga", () -> s.trail, () -> s.trail = !s.trail);
-            toggle(6, "jump", "Kółko skoku", () -> s.jump, () -> s.jump = !s.jump);
-            toggle(7, "land", "Kółko lądowania", () -> s.land, () -> s.land = !s.land);
-            toggle(8, "dust", "Gwiezdny pył", () -> s.dust, () -> s.dust = !s.dust);
-            toggle(9, "targetHud", "Target HUD", () -> s.targetHud, () -> s.targetHud = !s.targetHud);
-            toggle(10, "marker", "Znacznik trafienia", () -> s.marker, () -> s.marker = !s.marker);
-            toggle(11, "sound", "Dźwięk ciosu", () -> s.sound, () -> s.sound = !s.sound);
-            toggle(12, "keys", "Klawisze", () -> s.keys, () -> s.keys = !s.keys);
-            toggle(13, "tags", "Nametagi", () -> s.tags, () -> s.tags = !s.tags);
+        shown = findPlayers();
+        scroll = Math.max(0, Math.min(scroll, shown.size() - ROWS));
+        List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
+        for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
+            Map.Entry<UUID, String> e = list.get(scroll + i);
+            addDrawableChild(new BombButton(left + 218, top + 56 + i * 24, e.getKey(), e.getValue()));
         }
     }
 
-    private void toggle(int index, String id, String name, BooleanSupplier on, Runnable flip) {
-        int x = (width - PANEL_W) / 2 + 16 + (index % 2) * 148;
-        int y = (height - PANEL_H) / 2 + 77 + (index / 2) * 21;
-        addDrawableChild(new SpaceUi.Button(x, y, 140, 19,
-                Text.literal((on.getAsBoolean() ? "§a● " : "§7○ ") + name), on, () -> {
-                    flip.run();
-                    Visuals.S.save();
-                    clearAndInit();
-                }).onRight(() -> client.setScreen(new EffectScreen(this, id, name))));
+    @Override
+    public void tick() {
+        if (!cheats && !findPlayers().equals(shown)) clearAndInit();
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (!cheats && vertical != 0) {
+            scroll = Math.max(0, Math.min(scroll - (int) Math.signum(vertical), shown.size() - ROWS));
+            clearAndInit();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
+        if (cheats) return;
+        int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
+        List<String> names = new ArrayList<>(shown.values());
+        for (int i = 0; i < ROWS && scroll + i < names.size(); i++) {
+            int y = top + 56 + i * 24;
+            ctx.fill(left + 16, y, left + 304, y + 22, 0xFF7B2FF7);
+            ctx.fill(left + 17, y + 1, left + 303, y + 21, 0xFF140F2E);
+            ctx.drawTextWithShadow(textRenderer, names.get(scroll + i), left + 24, y + 7, 0xFFFFFFFF);
+        }
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, (height - PANEL_H) / 2 + 12, 0xFFC4B5FD);
+        int top = (height - PANEL_H) / 2;
+        ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, top + 12, 0xFFC4B5FD);
+        if (!cheats && shown.isEmpty()) {
+            ctx.drawCenteredTextWithShadow(textRenderer, "Nie widać graczy w promieniu 30 kratek",
+                    width / 2, top + 110, 0xFF8B8BB5);
+        }
     }
 
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    /** Zielony kwadracik: lewy przycisk startuje 60 s, prawy kasuje. */
+    private class BombButton extends PressableWidget {
+        private final UUID id;
+        private final String name;
+
+        BombButton(int x, int y, UUID id, String name) {
+            super(x, y + 2, 84, 18, Text.literal("BOMBA"));
+            this.id = id;
+            this.name = name;
+        }
+
+        @Override
+        public void onPress() {
+            BOMBS.put(id, new Bomb(name, System.currentTimeMillis() + TIME));
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button == 1 && isMouseOver(mouseX, mouseY)) {
+                BOMBS.remove(id);
+                return true;
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
+
+        @Override
+        public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            Bomb bomb = BOMBS.get(id);
+            String label = "BOMBA";
+            int color = isSelected() ? 0xFF22C55E : 0xFF16A34A;
+            if (bomb != null) {
+                long ms = bomb.end() - System.currentTimeMillis();
+                label = ms > 0 ? (ms + 999) / 1000 + " s" : "BUM!";
+                if (ms <= 0) color = 0xFFDC2626;
+            }
+            ctx.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), color);
+            ctx.drawCenteredTextWithShadow(textRenderer, label, getX() + getWidth() / 2, getY() + 5, 0xFFFFFFFF);
+        }
+
+        @Override
+        protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
+        }
     }
 }
