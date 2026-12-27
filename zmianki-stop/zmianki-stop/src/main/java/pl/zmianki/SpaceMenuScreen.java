@@ -31,9 +31,9 @@ public class SpaceMenuScreen extends Screen {
     /** id, nazwa, krótki opis */
     private static final String[][] EFFECTS = {
             {"hit", "Hit Sounds", "Dźwięk przy trafieniu"}, {"keys", "Keystrokes", "Klawisze na ekranie"},
-            {"trail", "Ślady", "Wzory pod nogami"}, {"aura", "Aury", "Kręgi i skrzydła"},
+            {"trail", "Slady", "Wzory pod nogami"}, {"aura", "Aury", "Kręgi i skrzydła"},
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
-            {"sky", "Niebo", "Kolor i pora dnia"}, {"weather", "Pogoda", "Deszcz, śnieg i inne"},
+            {"sky", "Niebo", "Kolor i pora dnia"}, {"weather", "Pogoda", "Deszcz, snieg i inne"},
             {"fake", "FakePlayer", "Manekin do testów"}};
 
     private static final Identifier LOGO = Identifier.of("zmianki", "textures/gui/logo.png");
@@ -300,8 +300,8 @@ public class SpaceMenuScreen extends Screen {
             int border = SpaceUi.mix(SpaceUi.mix(0xFF26243F, 0xFF4A4770, hover), 0xFF000000 | SpaceUi.accent(), on * 0.8f);
             SpaceUi.box(ctx, x, y, w, h, 7, border, SpaceUi.mix(0xFF15141F, 0xFF1D1B2D, Math.max(hover, on)));
             SpaceUi.round(ctx, x + 5, y + 8, 2, h - 16, 1, SpaceUi.mix(0xFF3A3858, 0xFF000000 | SpaceUi.accent2(), on));
-            ctx.drawTextWithShadow(textRenderer, name, x + 12, y + 7, SpaceUi.mix(0xFFB9B7D6, 0xFFFFFFFF, on));
-            SpaceUi.text(ctx, description, x + 12, y + 22, 0.65f, 0xFF6F6D90);
+            SpaceUi.text(ctx, name, x + 12, y + 8, 0.8f, SpaceUi.mix(0xFFB9B7D6, 0xFFFFFFFF, on));
+            SpaceUi.text(ctx, description, x + 12, y + 22, 0.55f, 0xFF6F6D90);
             SpaceUi.toggle(ctx, x + w - 39, y + 6, on);
             SpaceUi.text(ctx, "•••", x + w - 14, y + 7, 0.75f, SpaceUi.mix(0xFF6F6D90, 0xFFFFFFFF, hover));
             ctx.getMatrices().pop();

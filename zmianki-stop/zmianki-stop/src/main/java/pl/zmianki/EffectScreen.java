@@ -26,28 +26,28 @@ public class EffectScreen extends Screen {
             case "hit" -> new Option[]{
                     o("Dźwięk", "sound", 0, "Expa", "Pling", "Dzwonek", "Strzała", "Kowadło", "Kotek",
                             "Jajko", "Kryształ", "Szkło", "Losowy"),
-                    o("Głośność", "volume", 1, "Cicho", "Średnio", "Głośno"),
+                    o("Głosnosć", "volume", 1, "Cicho", "Srednio", "Głosno"),
                     o("Ton", "pitch", 0, "Stały", "Losowy")};
             case "keys" -> new Option[]{color(0), o("Rozmiar", "size", 2, SIZE_NAMES),
                     o("Pozycja", "pos", 0, "Lewa góra", "Prawa góra", "Lewy dół", "Prawy dół")};
             case "trail" -> new Option[]{
-                    o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Śnieżynki", "Fale"),
-                    color(0), o("Gęstość", "amount", 1, "Mała", "Średnia", "Duża"),
-                    o("Długość", "life", 1, "Krótka", "Średnia", "Długa"), o("Kto", "who", 0, WHO)};
+                    o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
+                    color(0), o("Gęstosć", "amount", 1, "Mała", "Srednia", "Duża"),
+                    o("Długosć", "life", 1, "Krótka", "Srednia", "Długa"), o("Kto", "who", 0, WHO)};
             case "aura" -> new Option[]{
                     o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"),
-                    color(1), o("Rozmiar", "size", 1, "Mała", "Średnia", "Duża"), o("Kto", "who", 0, WHO)};
+                    color(1), o("Rozmiar", "size", 1, "Mała", "Srednia", "Duża"), o("Kto", "who", 0, WHO)};
             case "kill" -> new Option[]{
                     o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"), color(4)};
             case "sky" -> new Option[]{
                     o("Kolor nieba", "color", 0, skyColors()),
                     o("Pora", "time", 0, "Z serwera", "Dzień", "Zachód", "Noc", "Północ")};
             case "weather" -> new Option[]{
-                    o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Śnieg", "Płatki wiśni", "Gwiezdny pył")};
+                    o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiezdny pył")};
             case "cross" -> new Option[]{
                     o("Kształt", "shape", 0, "Krzyżyk", "Kropka", "Kółko", "Iks", "Ramka"), color(1),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży", "Ogromny"),
-                    o("Przerwa", "gap", 1, "Brak", "Mała", "Średnia", "Duża")};
+                    o("Rozmiar", "size", 1, "Mały", "Sredni", "Duży", "Ogromny"),
+                    o("Przerwa", "gap", 1, "Brak", "Mała", "Srednia", "Duża")};
             case "fake" -> new Option[]{o("Zachowanie", "move", 0, "Stoi", "Chodzi w kółko")};
             default -> new Option[0];
         };

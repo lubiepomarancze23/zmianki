@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "zmianki",
   "version": "1.0.0",
-  "name": "Zmianki Stop",
+  "name": "SharkClient",
   "environment": "client",
   "entrypoints": { "client": ["pl.zmianki.ZmiankiMod"] },
   "mixins": ["zmianki.mixins.json"],
