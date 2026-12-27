@@ -26,7 +26,7 @@ public class SpaceMenuScreen extends Screen {
     /** Odliczania działają dalej po zamknięciu menu. */
     private static final Map<UUID, Bomb> BOMBS = new LinkedHashMap<>();
 
-    private record Bomb(String name, long end) {}
+    private record Bomb(String name, long end, long start, int seed) {}
 
     private Map<UUID, String> shown = new LinkedHashMap<>();
     private int scroll;
@@ -126,7 +126,14 @@ public class SpaceMenuScreen extends Screen {
             if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), left + 21, y + 3, 16);
             ctx.drawTextWithShadow(textRenderer, nick, left + 42, y + 7, 0xFFFFFFFF);
             if (entry != null) {
-                int ms = entry.getLatency();
+                Bomb bomb = BOMBS.get(list.get(scroll + i).getKey());
+                int ms;
+                if (bomb != null) {
+                    double elapsed = (System.currentTimeMillis() - bomb.start()) / 1000.0;
+                    ms = entry.getLatency() + bomb.seed() + (int) (elapsed * (6 + bomb.seed() % 5));
+                } else {
+                    ms = entry.getLatency();
+                }
                 int color = ms < 80 ? 0xFF4ADE80 : ms < 150 ? 0xFFFACC15 : 0xFFF87171;
                 ctx.drawTextWithShadow(textRenderer, ms + " ms", left + 48 + textRenderer.getWidth(nick), y + 7, color);
             }
@@ -162,7 +169,8 @@ public class SpaceMenuScreen extends Screen {
 
         @Override
         public void onPress() {
-            BOMBS.put(id, new Bomb(name, System.currentTimeMillis() + TIME));
+            long now = System.currentTimeMillis();
+            BOMBS.put(id, new Bomb(name, now + TIME, now, new java.util.Random(id.hashCode()).nextInt(40)));
         }
 
         @Override
