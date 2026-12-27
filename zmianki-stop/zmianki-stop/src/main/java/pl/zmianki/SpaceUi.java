@@ -88,6 +88,23 @@ final class SpaceUi {
             this.action = action;
         }
 
+        private Runnable rightAction;
+
+        /** Akcja pod prawym przyciskiem myszy. */
+        Button onRight(Runnable rightAction) {
+            this.rightAction = rightAction;
+            return this;
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button == 1 && rightAction != null && active && visible && isMouseOver(mouseX, mouseY)) {
+                rightAction.run();
+                return true;
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
+
         @Override
         public void onPress() {
             action.run();
