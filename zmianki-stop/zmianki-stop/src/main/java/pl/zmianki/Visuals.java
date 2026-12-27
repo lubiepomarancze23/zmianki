@@ -112,19 +112,26 @@ public final class Visuals {
         if (customCrosshair()) crosshair(ctx, w / 2, h / 2);
         if (on("keys")) keys(ctx, client, w, h);
         Extras.hud(ctx, client, w, h);
-        if (S.percent && client.targetedEntity instanceof PlayerEntity other && !other.isInvisible()) {
+        if (S.percent) percent(ctx, client, w, h);
+    }
+
+    private static void percent(DrawContext ctx, MinecraftClient client, int w, int h) {
+        Double p = null;
+        if (client.targetedEntity instanceof PlayerEntity other && !other.isInvisible()) {
             ItemStack sword = other.getMainHandStack();
-            Double p = sword.isIn(ItemTags.SWORDS) ? Guard.percent(sword) : null;
-            if (p != null) {
-                String text = (p == Math.floor(p) ? String.valueOf(p.intValue()) : String.valueOf(p)) + "%";
-                float s = 1.5f * scale("percent");
-                ctx.getMatrices().push();
-                ctx.getMatrices().translate(w / 2f, h / 2f + 12, 0);
-                ctx.getMatrices().scale(s, s, 1);
-                ctx.drawCenteredTextWithShadow(client.textRenderer, "§l" + text, 0, 0, 0xFF000000 | color("percent.color", 5));
-                ctx.getMatrices().pop();
-            }
+            if (sword.isIn(ItemTags.SWORDS)) p = Guard.percent(sword);
         }
+        if (p == null && !Hud.editing) return;
+        double value = p == null ? 50 : p;
+        String text = "§l" + (value == Math.floor(value) ? String.valueOf((int) value) : String.valueOf(value)) + "%";
+        float s = 1.5f * scale("percent");
+        int bw = (int) (client.textRenderer.getWidth(text) * s), bh = (int) (9 * s);
+        int[] at = Hud.place("percent", bw, bh, w, h, w / 2 - bw / 2, h / 2 + 12);
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(at[0], at[1], 0);
+        ctx.getMatrices().scale(s, s, 1);
+        ctx.drawTextWithShadow(client.textRenderer, text, 0, 0, 0xFF000000 | color("percent.color", 5));
+        ctx.getMatrices().pop();
     }
 
     private static void crosshair(DrawContext ctx, int x, int y) {
@@ -174,9 +181,8 @@ public final class Visuals {
     private static void keys(DrawContext ctx, MinecraftClient client, int w, int h) {
         float s = scale("keys");
         int bw = (int) (64 * s), bh = (int) (84 * s);
-        int pos = opt("keys.pos", 0, 4); // lewa góra, prawa góra, lewy dół, prawy dół
-        int x = pos % 2 == 0 ? 6 : w - bw - 6;
-        int y = pos < 2 ? 48 : h - bh - 50;
+        int[] at = Hud.place("keys", bw, bh, w, h, 6, 48);
+        int x = at[0], y = at[1];
         ctx.getMatrices().push();
         ctx.getMatrices().translate(x, y, 0);
         ctx.getMatrices().scale(s, s, 1);

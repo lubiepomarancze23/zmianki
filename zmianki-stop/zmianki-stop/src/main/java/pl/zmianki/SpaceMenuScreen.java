@@ -150,6 +150,9 @@ public class SpaceMenuScreen extends Screen {
         addDrawableChild(new SpaceUi.Button(left + 8, top + PANEL_H - 52, SIDE - 16, 18, Text.literal("● Motyw"),
                 () -> false, () -> client.setScreen(new ColorScreen(this, "gui.color", 0, false))).faded());
 
+        addDrawableChild(new SpaceUi.Button(left + 8, top + PANEL_H - 74, SIDE - 16, 18, Text.literal("Edytuj HUD"),
+                () -> false, () -> client.setScreen(new HudEditScreen(this))).faded());
+
         if (search == null) {
             search = new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer, 0, 0, 100, 10,
                     Text.literal("Szukaj"));

@@ -11,7 +11,11 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -296,9 +300,8 @@ public final class Extras {
         boolean player = entity instanceof AbstractClientPlayerEntity;
         int height = player ? 62 : 36;
         float s = scale("targethud");
-        int pos = Visuals.opt("targethud.pos", 0, 3); // przy celowniku, na dole, lewa strona
-        int x = pos == 0 ? w / 2 + 30 : pos == 1 ? w / 2 - (int) (64 * s) : 6;
-        int y = pos == 0 ? h / 2 + 20 : pos == 1 ? h - 60 - (int) (height * s) : 90;
+        int[] at = Hud.place("targethud", (int) (128 * s), (int) (height * s), w, h, w / 2 + 30, h / 2 + 20);
+        int x = at[0], y = at[1];
         float part = Math.max(0, Math.min(1, entity.getHealth() / entity.getMaxHealth()));
         int left = player ? 36 : 8;
 
@@ -338,6 +341,83 @@ public final class Extras {
                         size - 2 * in, 1, 192, 192);
             }
         }
+    }
+
+    private record Potion(ItemStack icon, String name, String time) {}
+
+    /** Ikona (przedmiot z gry) dla każdego efektu. */
+    private static Item icon(RegistryEntry<StatusEffect> type) {
+        if (type == StatusEffects.SPEED) return Items.LEATHER_BOOTS;
+        if (type == StatusEffects.SLOWNESS) return Items.COBWEB;
+        if (type == StatusEffects.HASTE) return Items.GOLDEN_PICKAXE;
+        if (type == StatusEffects.MINING_FATIGUE) return Items.WOODEN_PICKAXE;
+        if (type == StatusEffects.STRENGTH) return Items.DIAMOND_SWORD;
+        if (type == StatusEffects.WEAKNESS) return Items.WOODEN_SWORD;
+        if (type == StatusEffects.JUMP_BOOST) return Items.RABBIT_FOOT;
+        if (type == StatusEffects.REGENERATION) return Items.GHAST_TEAR;
+        if (type == StatusEffects.INSTANT_HEALTH) return Items.GLISTERING_MELON_SLICE;
+        if (type == StatusEffects.HEALTH_BOOST) return Items.APPLE;
+        if (type == StatusEffects.ABSORPTION) return Items.GOLDEN_APPLE;
+        if (type == StatusEffects.RESISTANCE) return Items.SHIELD;
+        if (type == StatusEffects.FIRE_RESISTANCE) return Items.MAGMA_CREAM;
+        if (type == StatusEffects.WATER_BREATHING) return Items.PUFFERFISH;
+        if (type == StatusEffects.INVISIBILITY) return Items.GLASS;
+        if (type == StatusEffects.NIGHT_VISION) return Items.GOLDEN_CARROT;
+        if (type == StatusEffects.BLINDNESS) return Items.INK_SAC;
+        if (type == StatusEffects.DARKNESS) return Items.SCULK;
+        if (type == StatusEffects.NAUSEA) return Items.BROWN_MUSHROOM;
+        if (type == StatusEffects.HUNGER) return Items.ROTTEN_FLESH;
+        if (type == StatusEffects.SATURATION) return Items.COOKED_BEEF;
+        if (type == StatusEffects.POISON) return Items.SPIDER_EYE;
+        if (type == StatusEffects.WITHER) return Items.WITHER_SKELETON_SKULL;
+        if (type == StatusEffects.SLOW_FALLING) return Items.FEATHER;
+        if (type == StatusEffects.LEVITATION) return Items.SHULKER_SHELL;
+        if (type == StatusEffects.GLOWING) return Items.GLOWSTONE_DUST;
+        if (type == StatusEffects.LUCK) return Items.EMERALD;
+        if (type == StatusEffects.CONDUIT_POWER) return Items.HEART_OF_THE_SEA;
+        if (type == StatusEffects.DOLPHINS_GRACE) return Items.COD;
+        return Items.POTION;
+    }
+
+    private static String clock(int sec) {
+        return sec >= 3600 ? String.format("%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60)
+                : String.format("%d:%02d", sec / 60, sec % 60);
+    }
+
+    private static String level(int n) {
+        String[] roman = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return n >= 1 && n <= roman.length ? roman[n - 1] : String.valueOf(n);
+    }
+
+    private static void potions(DrawContext ctx, MinecraftClient client, int w, int h) {
+        var text = client.textRenderer;
+        List<Potion> list = new ArrayList<>();
+        for (StatusEffectInstance e : client.player.getStatusEffects()) {
+            if (e.isInfinite() && !e.shouldShowIcon()) continue;
+            String name = e.getEffectType().value().getName().getString() + " " + level(e.getAmplifier() + 1);
+            list.add(new Potion(new ItemStack(icon(e.getEffectType())), name,
+                    e.isInfinite() ? "∞" : clock(e.getDuration() / 20)));
+        }
+        if (list.isEmpty() && Hud.editing) {
+            list.add(new Potion(new ItemStack(Items.LEATHER_BOOTS), "Szybkość I", "13:49:09"));
+            list.add(new Potion(new ItemStack(Items.DIAMOND_SWORD), "Siła II", "1:30"));
+        }
+        if (list.isEmpty()) return;
+        int width = 0;
+        for (Potion p : list) width = Math.max(width, Math.max(text.getWidth(p.name()), text.getWidth(p.time())));
+        width += 30;
+        float s = scale("potions");
+        int[] at = Hud.place("potions", (int) (width * s), (int) ((list.size() * 24 - 2) * s), w, h, 6, h / 2 - 30);
+        push(ctx, at[0], at[1], s);
+        for (int i = 0; i < list.size(); i++) {
+            Potion p = list.get(i);
+            int y = i * 24;
+            SpaceUi.round(ctx, 0, y, width, 22, 6, 0x9015141F);
+            ctx.drawItem(p.icon(), 4, y + 3);
+            ctx.drawTextWithShadow(text, p.name(), 24, y + 3, 0xFF000000 | Visuals.color("potions.color", 6));
+            ctx.drawTextWithShadow(text, p.time(), 24, y + 12, 0xFFCFCFE8);
+        }
+        ctx.getMatrices().pop();
     }
 
     static void hud(DrawContext ctx, MinecraftClient client, int w, int h) {
@@ -394,40 +474,30 @@ public final class Extras {
                 ctx.fill(x, y, x + thick, y + thick, c);
             }
         }
-        if (Visuals.on("combo") && combo > 1) {
-            push(ctx, cx, h - 70, scale("combo"));
-            ctx.drawCenteredTextWithShadow(text, "§l" + combo + "x COMBO", 0, 0,
+        if (Visuals.on("combo") && (combo > 1 || Hud.editing)) {
+            String label = "§l" + (Hud.editing ? 5 : combo) + "x COMBO";
+            float s = scale("combo");
+            int bw = (int) (text.getWidth(label) * s), bh = (int) (9 * s);
+            int[] at = Hud.place("combo", bw, bh, w, h, cx - bw / 2, h - 70);
+            push(ctx, at[0], at[1], s);
+            ctx.drawTextWithShadow(text, label, 0, 0,
                     0xFF000000 | Visuals.color("combo.color", 5));
             ctx.getMatrices().pop();
         }
-        if (Visuals.on("targethud") && target != null
-                && (!(target instanceof PlayerEntity p) || Effects.visible(p))) {
-            targetHud(ctx, client, target, w, h);
+        LivingEntity shown = Hud.editing ? me : target;
+        if (Visuals.on("targethud") && shown != null
+                && (Hud.editing || !(shown instanceof PlayerEntity p) || Effects.visible(p))) {
+            targetHud(ctx, client, shown, w, h);
         }
         if (Visuals.on("watermark")) {
             int mode = Visuals.opt("watermark.mode", 0, 3);
             String fps = client.getCurrentFps() + " FPS";
             String s = mode == 1 ? "SharkClient" : mode == 2 ? fps : "SharkClient | " + fps;
-            int pos = Visuals.opt("watermark.pos", 0, 3); // środek, lewa, prawa
-            int x = pos == 0 ? cx - text.getWidth(s) / 2 : pos == 1 ? 9 : w - text.getWidth(s) - 9;
-            ctx.fill(x - 5, 3, x + text.getWidth(s) + 5, 16, 0xC015141F);
-            ctx.drawTextWithShadow(text, s, x, 6, 0xFF000000 | Visuals.color("watermark.color", 0));
+            int[] at = Hud.place("watermark", text.getWidth(s) + 10, 13, w, h, cx - text.getWidth(s) / 2 - 5, 3);
+            int x = at[0] + 5, y = at[1];
+            ctx.fill(x - 5, y, x + text.getWidth(s) + 5, y + 13, 0xC015141F);
+            ctx.drawTextWithShadow(text, s, x, y + 3, 0xFF000000 | Visuals.color("watermark.color", 0));
         }
-        if (Visuals.on("potions")) {
-            boolean right = Visuals.opt("potions.pos", 0, 2) == 1;
-            float s = scale("potions");
-            int row = 0;
-            for (StatusEffectInstance e : me.getStatusEffects()) {
-                if (e.isInfinite() && !e.shouldShowIcon()) continue;
-                int sec = e.getDuration() / 20;
-                String time = e.isInfinite() ? "--" : String.format("%d:%02d", sec / 60, sec % 60);
-                String line = e.getEffectType().value().getName().getString()
-                        + " " + (e.getAmplifier() + 1) + "  " + time;
-                int x = right ? w - 6 - (int) (text.getWidth(line) * s) : 6;
-                push(ctx, x, cy - 30 + (int) (row++ * 11 * s), s);
-                ctx.drawTextWithShadow(text, line, 0, 0, 0xFF000000 | Visuals.color("potions.color", 6));
-                ctx.getMatrices().pop();
-            }
-        }
+        if (Visuals.on("potions")) potions(ctx, client, w, h);
     }
 }

@@ -32,8 +32,7 @@ public class EffectScreen extends Screen {
                             "Jajko", "Kryształ", "Szkło", "Losowy"),
                     o("Głosnosć", "volume", 1, "Cicho", "Srednio", "Głosno"),
                     o("Ton", "pitch", 0, "Stały", "Losowy")};
-            case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale"),
-                    o("Pozycja", "pos", 0, "Lewa góra", "Prawa góra", "Lewy dół", "Prawy dół")};
+            case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale")};
             case "trail" -> new Option[]{
                     o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
                     color(0), o("Gęstosć", "amount", 1, "Mała", "Srednia", "Duża"),
@@ -82,8 +81,7 @@ public class EffectScreen extends Screen {
                     slider("Totem na ekranie", "screen")};
             case "targethud" -> new Option[]{
                     color(0),
-                    slider("Rozmiar", "scale"),
-                    o("Pozycja", "pos", 0, "Przy celowniku", "Na dole", "Lewa strona")};
+                    slider("Rozmiar", "scale")};
             case "combo" -> new Option[]{
                     color(5),
                     slider("Rozmiar", "scale"),
@@ -94,12 +92,10 @@ public class EffectScreen extends Screen {
                     o("Grubość", "thick", 1, "Cienki", "Normalny", "Gruby")};
             case "watermark" -> new Option[]{
                     color(0),
-                    o("Treść", "mode", 0, "Nazwa i FPS", "Nazwa", "FPS"),
-                    o("Pozycja", "pos", 0, "Środek", "Lewa góra", "Prawa góra")};
+                    o("Treść", "mode", 0, "Nazwa i FPS", "Nazwa", "FPS")};
             case "potions" -> new Option[]{
                     color(6),
-                    slider("Rozmiar", "scale"),
-                    o("Pozycja", "pos", 0, "Lewa", "Prawa")};
+                    slider("Rozmiar", "scale")};
             case "jumpcircle" -> new Option[]{
                     color(1),
                     slider("Rozmiar", "scale"),
@@ -168,6 +164,9 @@ public class EffectScreen extends Screen {
                 Visuals.S.save();
                 clearAndInit();
             });
+        }
+        if (java.util.List.of("keys", "potions", "watermark", "targethud", "combo", "percent").contains(id)) {
+            button(Text.literal("Przesuń na ekranie"), () -> client.setScreen(new HudEditScreen(this)));
         }
         button(Text.literal("« Wróć"), this::close);
     }
