@@ -49,7 +49,7 @@ public final class Extras {
     }
 
     private static float scale(String id) {
-        return new float[]{0.75f, 1f, 1.4f}[Visuals.opt(id + ".size", 1, 3)];
+        return Visuals.scale(id);
     }
 
     /** Skaluje rysowanie wokół punktu; po narysowaniu trzeba wywołać pop(). */
@@ -96,13 +96,13 @@ public final class Extras {
     }
 
     private static float bit(String id) {
-        return new float[]{0.05f, 0.09f, 0.15f}[Visuals.opt(id + ".size", 1, 3)];
+        return 0.09f * Visuals.scale(id);
     }
 
     /** Mnożnik animacji totemu na ekranie; 1 to zwykła wielkość. */
     public static float totemScale() {
         if (!Visuals.on("totem")) return 1f;
-        return new float[]{0.3f, 0.5f, 0.75f, 1f, 1.4f}[Visuals.opt("totem.screen", 3, 5)];
+        return Visuals.scale("totemscreen");
     }
 
     public static boolean noHurtCam() {
@@ -156,7 +156,7 @@ public final class Extras {
 
         if (Visuals.on("jumpcircle")) {
             int rgb = Visuals.color("jumpcircle.color", 1);
-            float max = new float[]{0.9f, 1.5f, 2.3f}[Visuals.opt("jumpcircle.size", 1, 3)];
+            float max = 1.5f * Visuals.scale("jumpcircle");
             for (Ring ring : RINGS) {
                 float t = Math.min(1f, (now - ring.start()) / (float) ringLife());
                 float r = 0.25f + max * (1 - (1 - t) * (1 - t));
@@ -171,7 +171,7 @@ public final class Extras {
         if (Visuals.on("esp") && target != null && !target.isRemoved() && me.canSee(target)
                 && (!(target instanceof PlayerEntity p) || Effects.visible(p))) {
             int rgb = Visuals.color("esp.color", 4);
-            float r = new float[]{0.55f, 0.75f, 1f}[Visuals.opt("esp.size", 1, 3)];
+            float r = 0.75f * Visuals.scale("esp");
             Vec3d at = target.getLerpedPos(delta).subtract(cam);
             float base = (float) at.y, height = target.getHeight();
             double time = now % 100000 / 1000.0;
@@ -385,7 +385,7 @@ public final class Extras {
         }
         if (Visuals.on("ring") && me.getAttackCooldownProgress(0) < 1) {
             int c = 0xFF000000 | Visuals.color("ring.color", 1);
-            int radius = pick("ring.size", 1, 9, 14, 22);
+            int radius = Math.round(14 * Visuals.scale("ring"));
             int thick = pick("ring.thick", 1, 1, 2, 3);
             int end = (int) (360 * me.getAttackCooldownProgress(0));
             for (int a = 0; a < end; a += 4) {

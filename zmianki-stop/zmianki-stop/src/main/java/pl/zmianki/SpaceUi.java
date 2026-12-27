@@ -211,6 +211,51 @@ final class SpaceUi {
         }
     }
 
+    /** Suwak skali od 0.50 do 1.50 (co 0.05). */
+    static final class Scale extends SliderWidget {
+        private final String name, key;
+
+        Scale(int x, int y, int w, String name, String key) {
+            super(x, y, w, 22, Text.literal(name), Visuals.scale(key.substring(0, key.length() - 6)) - 0.5);
+            this.name = name;
+            this.key = key;
+        }
+
+        private int percent() {
+            return 50 + (int) Math.round(value * 20) * 5;
+        }
+
+        @Override
+        public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            box(ctx, x, y, w, h, 6, isHovered() ? alpha(accent(), 0xC0) : 0x8026243F, 0x9015141F);
+            var font = MinecraftClient.getInstance().textRenderer;
+            String shown = String.format(java.util.Locale.ROOT, "%.2f", percent() / 100.0);
+            ctx.drawTextWithShadow(font, name, x + 9, y + 4, 0xFFCFCFE8);
+            ctx.drawTextWithShadow(font, shown, x + w - 9 - font.getWidth(shown), y + 4, 0xFF000000 | accent2());
+            int fill = (int) Math.round(value * (w - 18));
+            round(ctx, x + 9, y + h - 7, w - 18, 3, 1, 0xFF2A2A40);
+            round(ctx, x + 9, y + h - 7, Math.max(2, fill), 3, 1, 0xFF000000 | accent());
+            round(ctx, x + 6 + fill, y + h - 9, 7, 7, 3, 0xFFFFFFFF);
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Text.literal(name));
+        }
+
+        @Override
+        protected void applyValue() {
+            Visuals.S.set(key, percent());
+        }
+
+        @Override
+        public void onRelease(double mouseX, double mouseY) {
+            super.onRelease(mouseX, mouseY);
+            Visuals.S.save();
+        }
+    }
+
     static final class Percent extends SliderWidget {
         private final String name;
         private final IntConsumer out;

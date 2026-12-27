@@ -7,7 +7,6 @@ import net.minecraft.text.Text;
 /** Ustawienia jednego efektu (otwierane prawym przyciskiem). */
 public class EffectScreen extends Screen {
     private static final int PANEL_W = 240, PANEL_H = 210;
-    private static final String[] SIZE_NAMES = {"Bardzo mały", "Mały", "Normalny", "Duży", "Ogromny"};
     private static final String[] WHO = {"Wszyscy", "Tylko ja", "Tylko inni"};
 
     private record Option(String label, String key, int def, String[] values) {}
@@ -16,19 +15,24 @@ public class EffectScreen extends Screen {
         return new Option(label, key, def, values);
     }
 
+    /** Opcja bez listy wartości to suwak skali. */
+    private static Option slider(String label, String key) {
+        return new Option(label, key, 100, new String[0]);
+    }
+
     private static Option color(int def) {
         return new Option("Kolor", "color", def, Visuals.COLOR_NAMES);
     }
 
     private static Option[] options(String id) {
         return switch (id) {
-            case "percent" -> new Option[]{o("Rozmiar", "size", 2, SIZE_NAMES), color(5)};
+            case "percent" -> new Option[]{slider("Rozmiar", "scale"), color(5)};
             case "hit" -> new Option[]{
                     o("Dźwięk", "sound", 0, "Expa", "Pling", "Dzwonek", "Strzała", "Kowadło", "Kotek",
                             "Jajko", "Kryształ", "Szkło", "Losowy"),
                     o("Głosnosć", "volume", 1, "Cicho", "Srednio", "Głosno"),
                     o("Ton", "pitch", 0, "Stały", "Losowy")};
-            case "keys" -> new Option[]{color(0), o("Rozmiar", "size", 2, SIZE_NAMES),
+            case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale"),
                     o("Pozycja", "pos", 0, "Lewa góra", "Prawa góra", "Lewy dół", "Prawy dół")};
             case "trail" -> new Option[]{
                     o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
@@ -36,7 +40,7 @@ public class EffectScreen extends Screen {
                     o("Długosć", "life", 1, "Krótka", "Srednia", "Długa"), o("Kto", "who", 0, WHO)};
             case "aura" -> new Option[]{
                     o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"),
-                    color(1), o("Rozmiar", "size", 1, "Mała", "Srednia", "Duża"), o("Kto", "who", 0, WHO)};
+                    color(1), slider("Rozmiar", "scale"), o("Kto", "who", 0, WHO)};
             case "kill" -> new Option[]{
                     o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
@@ -47,46 +51,46 @@ public class EffectScreen extends Screen {
                     o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiazdy")};
             case "cross" -> new Option[]{
                     o("Kształt", "shape", 0, "Krzyżyk", "Kropka", "Kółko", "Iks", "Ramka", "Pełny X"), color(1),
-                    o("Rozmiar", "size", 1, "Mały", "Sredni", "Duży", "Ogromny"),
+                    slider("Rozmiar", "scale"),
                     o("Przerwa", "gap", 1, "Brak", "Mała", "Srednia", "Duża")};
             case "fake" -> new Option[]{o("Zachowanie", "move", 0, "Stoi", "Chodzi w kółko")};
             case "marker" -> new Option[]{
                     color(6),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Kształt", "style", 0, "Iks", "Plus"),
                     o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
             case "damage" -> new Option[]{
                     color(4),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
             case "particles" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
                     color(0),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
+                    slider("Rozmiar", "scale")};
             case "bubbles" -> new Option[]{
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
                     o("Rozrzut", "spread", 1, "Mały", "Średni", "Duży")};
             case "esp" -> new Option[]{
                     color(4),
                     o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala"),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
+                    slider("Rozmiar", "scale")};
             case "totem" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
                     color(5),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
-                    o("Totem na ekranie", "screen", 3, "Bardzo mały", "Mały", "Średni", "Normalny", "Duży")};
+                    slider("Totem na ekranie", "screen")};
             case "targethud" -> new Option[]{
                     color(0),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Pozycja", "pos", 0, "Przy celowniku", "Na dole", "Lewa strona")};
             case "combo" -> new Option[]{
                     color(5),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Przerwa", "time", 1, "Krótko", "Średnio", "Długo")};
             case "ring" -> new Option[]{
                     color(1),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Grubość", "thick", 1, "Cienki", "Normalny", "Gruby")};
             case "watermark" -> new Option[]{
                     color(0),
@@ -94,24 +98,24 @@ public class EffectScreen extends Screen {
                     o("Pozycja", "pos", 0, "Środek", "Lewa góra", "Prawa góra")};
             case "potions" -> new Option[]{
                     color(6),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Pozycja", "pos", 0, "Lewa", "Prawa")};
             case "jumpcircle" -> new Option[]{
                     color(1),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
             case "jumpfx" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
                     color(1),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
+                    slider("Rozmiar", "scale")};
             case "ambient" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
                     color(0),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
             case "hat" -> new Option[]{
                     color(4),
-                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
+                    slider("Rozmiar", "scale"),
                     o("Kto", "who", 0, WHO)};
             case "swing" -> new Option[]{
                     o("Szybkość", "speed", 2, "Szybka", "Średnia", "Wolna", "Bardzo wolna")};
@@ -145,6 +149,13 @@ public class EffectScreen extends Screen {
     protected void init() {
         row = 0;
         for (Option option : options(id)) {
+            if (option.values().length == 0) {
+                // totem na ekranie ma osobny klucz, reszta to "<nazwa>.scale"
+                String key = option.key().equals("screen") ? id + "screen.scale" : id + ".scale";
+                int y = (height - PANEL_H) / 2 + 36 + row++ * 27;
+                addDrawableChild(new SpaceUi.Scale(width / 2 - 100, y, 200, option.label(), key));
+                continue;
+            }
             String full = id + "." + option.key();
             int current = Visuals.opt(full, option.def(), option.values().length);
             button(Text.literal(option.label() + ": §e" + option.values()[current]), () -> {
@@ -175,6 +186,7 @@ public class EffectScreen extends Screen {
 
     @Override
     public void close() {
+        Visuals.S.save();
         client.setScreen(parent);
     }
 

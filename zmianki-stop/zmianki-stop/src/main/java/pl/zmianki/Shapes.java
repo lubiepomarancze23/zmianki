@@ -81,7 +81,7 @@ public final class Shapes {
     // ---------- aury ----------
 
     private static void aura(int style, PlayerEntity p, Vec3d o, float bodyYaw, double t) {
-        double r = new double[]{0.75, 1.0, 1.4}[Visuals.opt("aura.size", 1, 3)];
+        double r = Visuals.scale("aura");
         int main = argb("aura.color", 1, 220);
         int soft = argb("aura.color", 1, 90);
         double height = p.getHeight();

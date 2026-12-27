@@ -44,7 +44,11 @@ public final class Visuals {
 
     static final String[] COLOR_NAMES = {"Fiolet", "Błękit", "Róż", "Zieleń", "Czerwień", "Złoto", "Biały", "Tęcza"};
     private static final int[] COLORS = {0xA855F7, 0x22D3EE, 0xFF4FD8, 0x4ADE80, 0xFF4444, 0xFFD700, 0xFFFFFF};
-    static final float[] SIZES = {0.6f, 0.8f, 1f, 1.3f, 1.6f};
+
+    /** Skala z suwaka: 1.0 to normalna, zakres 0.5-1.5. */
+    static float scale(String id) {
+        return MathHelper.clamp(S.get(id + ".scale", 100), 50, 150) / 100f;
+    }
 
     private static Settings load() {
         try {
@@ -111,7 +115,7 @@ public final class Visuals {
             Double p = sword.isIn(ItemTags.SWORDS) ? Guard.percent(sword) : null;
             if (p != null) {
                 String text = (p == Math.floor(p) ? String.valueOf(p.intValue()) : String.valueOf(p)) + "%";
-                float s = 1.5f * SIZES[opt("percent.size", 2, SIZES.length)];
+                float s = 1.5f * scale("percent");
                 ctx.getMatrices().push();
                 ctx.getMatrices().translate(w / 2f, h / 2f + 12, 0);
                 ctx.getMatrices().scale(s, s, 1);
@@ -123,7 +127,7 @@ public final class Visuals {
 
     private static void crosshair(DrawContext ctx, int x, int y) {
         int c = 0xFF000000 | color("cross.color", 1);
-        int len = 3 + opt("cross.size", 1, 4) * 2;
+        int len = Math.round(5 * scale("cross"));
         int gap = opt("cross.gap", 1, 4) * 2;
         switch (opt("cross.shape", 0, 6)) {
             case 0 -> { // krzyżyk
@@ -166,7 +170,7 @@ public final class Visuals {
     }
 
     private static void keys(DrawContext ctx, MinecraftClient client, int w, int h) {
-        float s = SIZES[opt("keys.size", 2, SIZES.length)];
+        float s = scale("keys");
         int bw = (int) (64 * s), bh = (int) (84 * s);
         int pos = opt("keys.pos", 0, 4); // lewa góra, prawa góra, lewy dół, prawy dół
         int x = pos % 2 == 0 ? 6 : w - bw - 6;
