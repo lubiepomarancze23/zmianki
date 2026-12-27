@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "zmianki",
+  "version": "1.0.0",
+  "name": "Zmianki Stop",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.zmianki.ZmiankiMod"] },
+  "mixins": ["zmianki.mixins.json"],
+  "depends": { "minecraft": "1.21.4", "fabricloader": ">=0.16.0", "fabric-api": "*", "java": ">=21" }
+}
