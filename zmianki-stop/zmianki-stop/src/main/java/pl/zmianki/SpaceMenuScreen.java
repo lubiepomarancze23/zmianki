@@ -148,11 +148,7 @@ public class SpaceMenuScreen extends Screen {
             addDrawableChild(new NavButton(left + 8, top + 72 + i * 24, i));
         }
         addDrawableChild(new SpaceUi.Button(left + 8, top + PANEL_H - 52, SIDE - 16, 18, Text.literal("● Motyw"),
-                () -> false, () -> {
-                    int n = Visuals.opt("gui.color", 0, Visuals.COLOR_NAMES.length);
-                    Visuals.S.set("gui.color", (n + 1) % Visuals.COLOR_NAMES.length);
-                    Visuals.S.save();
-                }).faded());
+                () -> false, () -> client.setScreen(new ColorScreen(this, "gui.color", 0, false))).faded());
 
         if (search == null) {
             search = new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer, 0, 0, 100, 10,

@@ -43,7 +43,7 @@ public final class Visuals {
     static final Settings S = load();
 
     static final String[] COLOR_NAMES = {"Fiolet", "Błękit", "Róż", "Zieleń", "Czerwień", "Złoto", "Biały", "Tęcza"};
-    private static final int[] COLORS = {0xA855F7, 0x22D3EE, 0xFF4FD8, 0x4ADE80, 0xFF4444, 0xFFD700, 0xFFFFFF};
+    static final int[] COLORS = {0xA855F7, 0x22D3EE, 0xFF4FD8, 0x4ADE80, 0xFF4444, 0xFFD700, 0xFFFFFF};
 
     /** Skala z suwaka: 1.0 to normalna, zakres 0.5-1.5. */
     static float scale(String id) {
@@ -73,6 +73,8 @@ public final class Visuals {
     }
 
     static int color(String key, int def) {
+        int custom = S.get(key + ".rgb", -1);
+        if (custom >= 0) return custom;
         int i = opt(key, def, COLOR_NAMES.length);
         if (i < COLORS.length) return COLORS[i];
         float hue = (System.currentTimeMillis() % 3000) / 3000f;

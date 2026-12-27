@@ -38,6 +38,8 @@ final class SpaceUi {
     }
 
     static int accent2() {
+        // przy własnym kolorze drugi kolor to jego jaśniejsza wersja
+        if (Visuals.S.get("gui.color.rgb", -1) >= 0) return mix(0xFF000000 | accent(), 0xFFFFFFFF, 0.3f) & 0xFFFFFF;
         int i = Visuals.opt("gui.color", 0, Visuals.COLOR_NAMES.length);
         if (i < SECOND.length) return SECOND[i];
         float hue = ((System.currentTimeMillis() + 900) % 3000) / 3000f;

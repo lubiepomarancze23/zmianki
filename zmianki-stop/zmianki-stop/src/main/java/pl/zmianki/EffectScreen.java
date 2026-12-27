@@ -158,6 +158,11 @@ public class EffectScreen extends Screen {
             }
             String full = id + "." + option.key();
             int current = Visuals.opt(full, option.def(), option.values().length);
+            if (option.key().equals("color")) {
+                button(Text.literal("Wybierz kolor"),
+                        () -> client.setScreen(new ColorScreen(this, full, option.def(), id.equals("sky"))));
+                continue;
+            }
             button(Text.literal(option.label() + ": §e" + option.values()[current]), () -> {
                 Visuals.S.set(full, (current + 1) % option.values().length);
                 Visuals.S.save();
