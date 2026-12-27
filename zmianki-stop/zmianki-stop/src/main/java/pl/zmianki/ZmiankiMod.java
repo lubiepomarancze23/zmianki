@@ -37,7 +37,7 @@ public class ZmiankiMod implements ClientModInitializer {
             });
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (key.wasPressed()) client.setScreen(new ConfigScreen());
+            while (key.wasPressed()) client.setScreen(new SpaceMenuScreen());
         });
     }
 }
