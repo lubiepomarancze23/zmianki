@@ -38,12 +38,13 @@ public class EffectScreen extends Screen {
                     o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"),
                     color(1), o("Rozmiar", "size", 1, "Mała", "Srednia", "Duża"), o("Kto", "who", 0, WHO)};
             case "kill" -> new Option[]{
-                    o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"), color(4)};
+                    o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"),
+                    o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
                     o("Kolor nieba", "color", 0, skyColors()),
                     o("Pora", "time", 0, "Z serwera", "Dzień", "Zachód", "Noc", "Północ")};
             case "weather" -> new Option[]{
-                    o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiezdny pył")};
+                    o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiazdy")};
             case "cross" -> new Option[]{
                     o("Kształt", "shape", 0, "Krzyżyk", "Kropka", "Kółko", "Iks", "Ramka"), color(1),
                     o("Rozmiar", "size", 1, "Mały", "Sredni", "Duży", "Ogromny"),
@@ -59,9 +60,10 @@ public class EffectScreen extends Screen {
                     o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
                     o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
             case "particles" -> new Option[]{
-                    o("Wzór", "style", 0, "Pył", "Kryty", "Magia", "Serca", "Ogień"),
+                    o("Kształt", "style", 0, Bits.NAMES),
                     color(0),
-                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
             case "bubbles" -> new Option[]{
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
                     o("Rozrzut", "spread", 1, "Mały", "Średni", "Duży")};
@@ -70,6 +72,7 @@ public class EffectScreen extends Screen {
                     o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala"),
                     o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
             case "totem" -> new Option[]{
+                    o("Kształt", "style", 0, Bits.NAMES),
                     color(5),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
             case "targethud" -> new Option[]{
@@ -97,10 +100,12 @@ public class EffectScreen extends Screen {
                     o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),
                     o("Czas", "time", 1, "Krótko", "Średnio", "Długo")};
             case "jumpfx" -> new Option[]{
+                    o("Kształt", "style", 0, Bits.NAMES),
                     color(1),
-                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży")};
             case "ambient" -> new Option[]{
-                    o("Wzór", "style", 0, "Pył", "Gwiazdki", "Płatki", "Dusze"),
+                    o("Kształt", "style", 0, Bits.NAMES),
                     color(0),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
             case "hat" -> new Option[]{

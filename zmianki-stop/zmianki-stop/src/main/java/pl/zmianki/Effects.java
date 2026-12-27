@@ -4,7 +4,6 @@ import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.OtherClientPlayerEntity;
@@ -17,8 +16,6 @@ import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.sound.SoundEvent;
@@ -124,10 +121,6 @@ public final class Effects {
         return who == 0 || (who == 1) == me;
     }
 
-    private static ParticleEffect dust(String id, int def, float size) {
-        return new DustParticleEffect(Visuals.color(id + ".color", def), size);
-    }
-
     private static void particle(ParticleEffect p, double x, double y, double z) {
         world.addParticle(p, x, y, z, 0, 0, 0);
     }
@@ -149,15 +142,8 @@ public final class Effects {
         if (!Visuals.on("kill")) return;
         int style = Visuals.opt("kill.style", 0, 4); // rozsypanie, piorun, plusk, wszystko
         if (style == 0 || style == 3) {
-            ParticleEffect block = new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.getDefaultState());
-            ParticleEffect d = dust("kill", 4, 1.5f);
-            for (int i = 0; i < 150; i++) {
-                double x = pos.x + (R.nextDouble() - 0.5) * 0.8;
-                double y = pos.y + R.nextDouble() * 1.8;
-                double z = pos.z + (R.nextDouble() - 0.5) * 0.8;
-                world.addParticle(i % 2 == 0 ? block : d, x, y, z,
-                        (R.nextDouble() - 0.5) * 0.3, R.nextDouble() * 0.2, (R.nextDouble() - 0.5) * 0.3);
-            }
+            Bits.burst(Visuals.opt("kill.shape", 0, 5), Visuals.color("kill.color", 4), 90,
+                    pos.x, pos.y + 1, pos.z, 4, 0.11f);
             sound(client, "block.glass.break", 0.8f, 1f);
         }
         if (style == 1 || style == 3) {
@@ -195,9 +181,16 @@ public final class Effects {
         world.setThunderGradient(type == 2 ? 1f : 0f);
         if (type < 3) return;
         ParticleEffect p = type == 3 ? ParticleTypes.SNOWFLAKE
-                : type == 4 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.END_ROD;
+                : ParticleTypes.CHERRY_LEAVES;
         Vec3d c = client.player.getPos();
-        int count = type == 5 ? 2 : 12;
+        int count = 12;
+        if (type == 5) { // gwiazdy
+            for (int i = 0; i < 2; i++) {
+                Bits.drift(0, 0xFFF3B0, c.x + (R.nextDouble() - 0.5) * 24, c.y + 2 + R.nextDouble() * 6,
+                        c.z + (R.nextDouble() - 0.5) * 24, -0.8, 0.09f);
+            }
+            return;
+        }
         for (int i = 0; i < count; i++) {
             particle(p, c.x + (R.nextDouble() - 0.5) * 24, c.y + 1 + R.nextDouble() * 7,
                     c.z + (R.nextDouble() - 0.5) * 24);

@@ -1,17 +1,21 @@
 package pl.zmianki;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +34,7 @@ public final class Extras {
     private static int ticks;
 
     private record Number(String text, long at, int dx) {}
-    private record Ring(double x, double y, double z, int start) {}
+    private record Ring(double x, double y, double z, long start) {}
 
     private static final List<Number> NUMBERS = new ArrayList<>();
     private static final List<Ring> RINGS = new ArrayList<>();
@@ -53,6 +57,7 @@ public final class Extras {
 
     static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(Extras::tick);
+        WorldRenderEvents.AFTER_ENTITIES.register(Extras::render);
     }
 
     static void attack(Entity entity) {
@@ -68,16 +73,8 @@ public final class Extras {
         if (world == null) return;
         double y = living.getY() + living.getHeight() * 0.6;
         if (Visuals.on("particles")) {
-            int style = Visuals.opt("particles.style", 0, 5);
-            ParticleEffect p = switch (style) {
-                case 1 -> ParticleTypes.CRIT;
-                case 2 -> ParticleTypes.ENCHANTED_HIT;
-                case 3 -> ParticleTypes.HEART;
-                case 4 -> ParticleTypes.FLAME;
-                default -> dust("particles.color", 0, 1f);
-            };
-            int count = pick("particles.amount", 1, 8, 18, 35);
-            for (int i = 0; i < count; i++) burst(p, living.getX(), y, living.getZ(), 0.6);
+            Bits.burst(Visuals.opt("particles.style", 0, 5), Visuals.color("particles.color", 0),
+                    pick("particles.amount", 1, 8, 18, 35), living.getX(), y, living.getZ(), 2.5, bit("particles"));
         }
         if (Visuals.on("bubbles")) {
             double spread = new double[]{0.5, 0.9, 1.6}[Visuals.opt("bubbles.spread", 1, 3)];
@@ -90,8 +87,12 @@ public final class Extras {
     public static void totem(Entity entity) {
         if (!Visuals.on("totem") || world == null) return;
         if (entity instanceof PlayerEntity p && !Effects.visible(p)) return;
-        ParticleEffect d = dust("totem.color", 5, 1.5f);
-        for (int i = 0; i < pick("totem.amount", 1, 40, 80, 160); i++) burst(d, entity.getX(), entity.getY() + 1, entity.getZ(), 1.8);
+        Bits.burst(Visuals.opt("totem.style", 0, 5), Visuals.color("totem.color", 5),
+                pick("totem.amount", 1, 40, 80, 160), entity.getX(), entity.getY() + 1, entity.getZ(), 4, 0.1f);
+    }
+
+    private static float bit(String id) {
+        return new float[]{0.05f, 0.09f, 0.15f}[Visuals.opt(id + ".size", 1, 3)];
     }
 
     public static boolean noHurtCam() {
@@ -104,21 +105,117 @@ public final class Extras {
         return pick("swing.speed", 2, 4, 9, 13, 20);
     }
 
-    private static ParticleEffect dust(String key, int def, float size) {
-        return new DustParticleEffect(Visuals.color(key, def), size);
-    }
-
-    private static void burst(ParticleEffect p, double x, double y, double z, double spread) {
+    private static void burst(net.minecraft.particle.ParticleEffect p, double x, double y, double z, double spread) {
         world.addParticle(p, x + (R.nextDouble() - 0.5) * spread, y + (R.nextDouble() - 0.5) * spread,
                 z + (R.nextDouble() - 0.5) * spread, (R.nextDouble() - 0.5) * 0.2, R.nextDouble() * 0.15,
                 (R.nextDouble() - 0.5) * 0.2);
     }
 
-    private static void circle(ParticleEffect p, double x, double y, double z, double r, int points, double turn) {
-        for (int i = 0; i < points; i++) {
-            double a = turn + i * Math.PI * 2 / points;
-            world.addParticle(p, x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0, 0, 0);
+    private static int ringLife() {
+        return pick("jumpcircle.time", 1, 300, 550, 900);
+    }
+
+    /** Pełne kształty w świecie (czapka, kręgi po skoku, znacznik celu). */
+    private static void render(WorldRenderContext context) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        var me = client.player;
+        if (me == null || context.consumers() == null || context.matrixStack() == null) return;
+        float delta = context.tickCounter().getTickDelta(false);
+        Vec3d cam = context.camera().getPos();
+        Matrix4f m = context.matrixStack().peek().getPositionMatrix();
+        VertexConsumer out = context.consumers().getBuffer(RenderLayer.getDebugQuads());
+        long now = System.currentTimeMillis();
+
+        Bits.render(out, m, context.camera());
+
+        if (Visuals.on("hat")) {
+            float scale = scale("hat");
+            for (PlayerEntity p : context.world().getPlayers()) {
+                boolean self = p == me;
+                if (self && client.options.getPerspective().isFirstPerson()) continue;
+                if (!Effects.visible(p) || !Effects.allowed("hat", self)) continue;
+                int rgb = Visuals.color("hat.color", 4);
+                Vec3d at = p.getLerpedPos(delta).subtract(cam);
+                float y = (float) at.y + p.getHeight() - 0.06f;
+                float r = 0.62f * scale;
+                // stożek i jaśniejszy brzeg
+                band(out, m, at, r, y, 0, y + 0.34f * scale, 0xB0000000 | rgb, 0xE0000000 | rgb);
+                band(out, m, at, r + 0.025f, y - 0.005f, r - 0.015f, y + 0.012f, 0xFF000000 | rgb, 0xFF000000 | rgb);
+            }
         }
+
+        if (Visuals.on("jumpcircle")) {
+            int rgb = Visuals.color("jumpcircle.color", 1);
+            float max = new float[]{0.9f, 1.5f, 2.3f}[Visuals.opt("jumpcircle.size", 1, 3)];
+            for (Ring ring : RINGS) {
+                float t = Math.min(1f, (now - ring.start()) / (float) ringLife());
+                float r = 0.25f + max * (1 - (1 - t) * (1 - t));
+                int alpha = (int) (230 * (1 - t)) << 24;
+                Vec3d at = new Vec3d(ring.x(), ring.y(), ring.z()).subtract(cam);
+                float y = (float) at.y;
+                band(out, m, at, r, y, r - 0.1f, y, alpha | rgb, alpha | rgb);
+                band(out, m, at, r - 0.1f, y, r - 0.35f, y, alpha | rgb, rgb);
+            }
+        }
+
+        if (Visuals.on("esp") && target != null && !target.isRemoved() && me.canSee(target)
+                && (!(target instanceof PlayerEntity p) || Effects.visible(p))) {
+            int rgb = Visuals.color("esp.color", 4);
+            float r = new float[]{0.55f, 0.75f, 1f}[Visuals.opt("esp.size", 1, 3)];
+            Vec3d at = target.getLerpedPos(delta).subtract(cam);
+            float base = (float) at.y, height = target.getHeight();
+            double time = now % 100000 / 1000.0;
+            switch (Visuals.opt("esp.style", 0, 3)) {
+                case 1 -> { // dwa kręgi
+                    flatRing(out, m, at, r, base + 0.05f, rgb);
+                    flatRing(out, m, at, r, base + height, rgb);
+                }
+                case 2 -> { // spirala
+                    for (int i = 0; i < 60; i++) {
+                        double a = time * 3 + i * 0.22;
+                        double b = a + 0.22;
+                        float y1 = base + height * i / 60, y2 = base + height * (i + 1) / 60;
+                        quad(out, m, at, r, a, y1, r, b, y2, r, b, y2 + 0.07f, r, a, y1 + 0.07f,
+                                0xD0000000 | rgb, 0xD0000000 | rgb);
+                    }
+                }
+                default -> { // falujący krąg z poświatą
+                    float y = base + (float) (Math.sin(time * 4) + 1) / 2 * height;
+                    float tail = (float) -Math.cos(time * 4) * 0.35f;
+                    flatRing(out, m, at, r, y, rgb);
+                    band(out, m, at, r, y, r, y + tail, 0x90000000 | rgb, rgb);
+                }
+            }
+        }
+    }
+
+    private static void flatRing(VertexConsumer out, Matrix4f m, Vec3d at, float r, float y, int rgb) {
+        band(out, m, at, r, y, r - 0.06f, y, 0xFF000000 | rgb, 0xFF000000 | rgb);
+        band(out, m, at, r, y, r, y + 0.04f, 0xFF000000 | rgb, 0xFF000000 | rgb);
+    }
+
+    /** Pełny pierścień między dwoma okręgami; przy promieniu 0 powstaje stożek. */
+    private static void band(VertexConsumer out, Matrix4f m, Vec3d at, float r1, float y1, float r2, float y2,
+                             int c1, int c2) {
+        int parts = 48;
+        for (int i = 0; i < parts; i++) {
+            double a = i * Math.PI * 2 / parts, b = (i + 1) * Math.PI * 2 / parts;
+            quad(out, m, at, r1, a, y1, r1, b, y1, r2, b, y2, r2, a, y2, c1, c2);
+        }
+    }
+
+    /** Czworokąt z punktów (promień, kąt, wysokość): dwa pierwsze w kolorze c1, dwa kolejne w c2. */
+    private static void quad(VertexConsumer out, Matrix4f m, Vec3d at,
+                             float r1, double a1, float y1, float r2, double a2, float y2,
+                             float r3, double a3, float y3, float r4, double a4, float y4, int c1, int c2) {
+        vertex(out, m, at, r1, a1, y1, c1);
+        vertex(out, m, at, r2, a2, y2, c1);
+        vertex(out, m, at, r3, a3, y3, c2);
+        vertex(out, m, at, r4, a4, y4, c2);
+    }
+
+    private static void vertex(VertexConsumer out, Matrix4f m, Vec3d at, float r, double a, float y, int color) {
+        out.vertex(m, (float) (at.x + Math.cos(a) * r), y, (float) (at.z + Math.sin(a) * r)).color(color);
     }
 
     private static void tick(MinecraftClient client) {
@@ -128,6 +225,7 @@ public final class Extras {
             gaveVision = false;
             NUMBERS.clear();
             RINGS.clear();
+            Bits.clear();
         }
         if (world == null || client.player == null || client.isPaused()) return;
         ticks++;
@@ -152,66 +250,21 @@ public final class Extras {
         // skoki
         boolean ground = me.isOnGround();
         if (wasOnGround && !ground && me.getVelocity().y > 0) {
-            if (Visuals.on("jumpcircle")) RINGS.add(new Ring(me.getX(), me.getY() + 0.05, me.getZ(), ticks));
+            if (Visuals.on("jumpcircle")) RINGS.add(new Ring(me.getX(), me.getY() + 0.02, me.getZ(), now));
             if (Visuals.on("jumpfx")) {
-                ParticleEffect p = dust("jumpfx.color", 1, 1f);
-                for (int i = 0; i < pick("jumpfx.amount", 1, 8, 20, 45); i++) burst(p, me.getX(), me.getY() + 0.1, me.getZ(), 0.8);
+                Bits.burst(Visuals.opt("jumpfx.style", 0, 5), Visuals.color("jumpfx.color", 1),
+                        pick("jumpfx.amount", 1, 8, 20, 45), me.getX(), me.getY() + 0.15, me.getZ(), 2, bit("jumpfx"));
             }
         }
         wasOnGround = ground;
-        RINGS.removeIf(r -> ticks - r.start() > pick("jumpcircle.time", 1, 6, 10, 18));
-        for (Ring r : RINGS) {
-            double size = 0.3 + (ticks - r.start()) * new double[]{0.08, 0.14, 0.22}[Visuals.opt("jumpcircle.size", 1, 3)];
-            circle(dust("jumpcircle.color", 1, 0.7f), r.x(), r.y(), r.z(), size, 28, 0);
-        }
-
-        // znacznik celu
-        if (Visuals.on("esp") && target != null && ticks % 2 == 0
-                && (!(target instanceof PlayerEntity p) || Effects.visible(p)) && me.canSee(target)) {
-            double wave = (Math.sin(ticks * 0.2) + 1) / 2 * target.getHeight();
-            double r = new double[]{0.5, 0.7, 1.0}[Visuals.opt("esp.size", 1, 3)];
-            ParticleEffect d = dust("esp.color", 4, 0.6f);
-            double x = target.getX(), y = target.getY(), z = target.getZ();
-            switch (Visuals.opt("esp.style", 0, 3)) {
-                case 1 -> { // dwa kręgi
-                    circle(d, x, y + 0.1, z, r, 14, ticks * 0.15);
-                    circle(d, x, y + target.getHeight(), z, r, 14, -ticks * 0.15);
-                }
-                case 2 -> { // spirala
-                    for (int i = 0; i < 12; i++) {
-                        circle(d, x, y + target.getHeight() * i / 12, z, r, 1, ticks * 0.2 + i * 0.6);
-                    }
-                }
-                default -> circle(d, x, y + wave, z, r, 12, ticks * 0.15);
-            }
-        }
-
-        // kapelusz
-        if (Visuals.on("hat") && ticks % 3 == 0) {
-            for (PlayerEntity p : world.getPlayers()) {
-                boolean self = p == me;
-                if (self && client.options.getPerspective().isFirstPerson()) continue;
-                if (!Effects.visible(p) || !Effects.allowed("hat", self)) continue;
-                ParticleEffect d = dust("hat.color", 4, 0.4f);
-                float s = scale("hat");
-                for (int layer = 0; layer < 4; layer++) {
-                    circle(d, p.getX(), p.getY() + p.getHeight() + 0.05 + layer * 0.09, p.getZ(),
-                            (0.55 - layer * 0.16) * s, 16 - layer * 4, 0);
-                }
-            }
-        }
+        RINGS.removeIf(r -> now - r.start() > ringLife());
 
         // cząsteczki w powietrzu
         if (Visuals.on("ambient")) {
-            ParticleEffect p = switch (Visuals.opt("ambient.style", 0, 4)) {
-                case 1 -> ParticleTypes.END_ROD;
-                case 2 -> ParticleTypes.CHERRY_LEAVES;
-                case 3 -> ParticleTypes.SOUL_FIRE_FLAME;
-                default -> dust("ambient.color", 0, 0.8f);
-            };
-            for (int i = 0; i < pick("ambient.amount", 1, 1, 2, 6); i++) {
-                world.addParticle(p, me.getX() + (R.nextDouble() - 0.5) * 20, me.getY() + R.nextDouble() * 6,
-                        me.getZ() + (R.nextDouble() - 0.5) * 20, 0, 0, 0);
+            for (int i = 0; i < pick("ambient.amount", 1, 1, 2, 4); i++) {
+                Bits.drift(Visuals.opt("ambient.style", 0, 5), Visuals.color("ambient.color", 0),
+                        me.getX() + (R.nextDouble() - 0.5) * 20, me.getY() + R.nextDouble() * 6,
+                        me.getZ() + (R.nextDouble() - 0.5) * 20, -0.15, 0.08f);
             }
         }
 
