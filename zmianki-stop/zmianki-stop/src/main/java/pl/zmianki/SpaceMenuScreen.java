@@ -1,6 +1,8 @@
 package pl.zmianki;
 
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.PlayerSkinDrawer;
+import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.PressableWidget;
@@ -46,9 +48,17 @@ public class SpaceMenuScreen extends Screen {
             if (p == client.player || p.isInvisible()
                     || client.player.squaredDistanceTo(p) > RANGE * RANGE
                     || !client.player.canSee(p)) continue;
-            found.putIfAbsent(p.getUuid(), p.getName().getString());
+            PlayerListEntry entry = entry(p.getUuid());
+            if (entry == null) continue;
+            String nick = entry.getProfile().getName();
+            if (!nick.matches("\\.?[A-Za-z0-9_]{3,16}")) continue;
+            found.putIfAbsent(p.getUuid(), nick);
         }
         return found;
+    }
+
+    private PlayerListEntry entry(UUID id) {
+        return client.getNetworkHandler() == null ? null : client.getNetworkHandler().getPlayerListEntry(id);
     }
 
     @Override
@@ -106,12 +116,20 @@ public class SpaceMenuScreen extends Screen {
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
         if (cheats) return;
         int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
-        List<String> names = new ArrayList<>(shown.values());
-        for (int i = 0; i < ROWS && scroll + i < names.size(); i++) {
+        List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
+        for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             int y = top + 56 + i * 24;
             ctx.fill(left + 16, y, left + 304, y + 22, 0xFF7B2FF7);
             ctx.fill(left + 17, y + 1, left + 303, y + 21, 0xFF140F2E);
-            ctx.drawTextWithShadow(textRenderer, names.get(scroll + i), left + 24, y + 7, 0xFFFFFFFF);
+            String nick = list.get(scroll + i).getValue();
+            PlayerListEntry entry = entry(list.get(scroll + i).getKey());
+            if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), left + 21, y + 3, 16);
+            ctx.drawTextWithShadow(textRenderer, nick, left + 42, y + 7, 0xFFFFFFFF);
+            if (entry != null) {
+                int ms = entry.getLatency();
+                int color = ms < 80 ? 0xFF4ADE80 : ms < 150 ? 0xFFFACC15 : 0xFFF87171;
+                ctx.drawTextWithShadow(textRenderer, ms + " ms", left + 48 + textRenderer.getWidth(nick), y + 7, color);
+            }
         }
     }
 
