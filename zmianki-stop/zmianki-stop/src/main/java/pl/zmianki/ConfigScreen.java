@@ -12,7 +12,7 @@ public class ConfigScreen extends Screen {
     private boolean enabled = Config.INSTANCE.enabled;
 
     public ConfigScreen(Screen parent) {
-        super(Text.literal("✦ ZMIANKI STOP ✦"));
+        super(Text.literal("✦ ZMIANKI ✦"));
         this.parent = parent;
     }
 

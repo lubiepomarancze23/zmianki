@@ -14,6 +14,7 @@ import pl.zmianki.mixin.SlotAccessor;
 public class ZmiankiMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        Visuals.init();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.zmianki.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.zmianki"));
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
