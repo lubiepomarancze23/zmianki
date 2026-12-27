@@ -162,6 +162,7 @@ public class EffectScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        applyBlur();
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
     }
 

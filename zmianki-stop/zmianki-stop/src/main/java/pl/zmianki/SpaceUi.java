@@ -79,8 +79,27 @@ final class SpaceUi {
 
     /** Zaokrąglone pole z cienką ramką. */
     static void box(DrawContext ctx, int x, int y, int w, int h, int r, int border, int fill) {
-        round(ctx, x, y, w, h, r, border);
-        round(ctx, x + 1, y + 1, w - 2, h - 2, r - 1, fill);
+        // ramka jako sam obrys, żeby nie prześwitywała pod półprzezroczystym wnętrzem
+        outline(ctx, x, y, w, h, r, border);
+        int a = Math.min(fill >>> 24, 0xA8);
+        round(ctx, x + 1, y + 1, w - 2, h - 2, r - 1, alpha(fill, a));
+    }
+
+    private static void outline(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        r = Math.max(1, Math.min(r, Math.min(w, h) / 2));
+        int previous = r;
+        for (int i = 0; i < r; i++) {
+            double d = r - i - 0.5;
+            int in = r - (int) Math.round(Math.sqrt(r * r - d * d));
+            int end = i == 0 ? w - in : Math.max(previous, in + 1);
+            for (int row : new int[]{y + i, y + h - i - 1}) {
+                ctx.fill(x + in, row, x + end, row + 1, color);
+                if (i > 0) ctx.fill(x + w - end, row, x + w - in, row + 1, color);
+            }
+            previous = in;
+        }
+        ctx.fill(x, y + r, x + 1, y + h - r, color);
+        ctx.fill(x + w - 1, y + r, x + w, y + h - r, color);
     }
 
     static void text(DrawContext ctx, String text, int x, int y, float scale, int color) {
@@ -99,7 +118,7 @@ final class SpaceUi {
 
     static void background(DrawContext ctx, int width, int height, int panelW, int panelH) {
         // z zapasem, żeby animacja otwierania nie odsłaniała brzegów
-        ctx.fillGradient(-width, -height, width * 2, height * 2, 0xB0070710, 0xD00C0A1C);
+        ctx.fillGradient(-width, -height, width * 2, height * 2, 0x38070710, 0x580C0A1C);
 
         double time = Util.getMeasuringTimeMs() / 1000.0;
         for (float[] s : STARS) {
@@ -115,7 +134,7 @@ final class SpaceUi {
         for (int i = 6; i >= 1; i--) {
             round(ctx, left - i, top - i, panelW + i * 2, panelH + i * 2, 8 + i, alpha(accent(), 9));
         }
-        box(ctx, left, top, panelW, panelH, 8, 0xFF26243F, 0xF20E0D18);
+        box(ctx, left, top, panelW, panelH, 8, 0xB04A4770, 0x900E0D18);
         // płynący gradient na górze
         for (int x = 8; x < panelW - 8; x++) {
             float t = (float) (0.5 + 0.5 * Math.sin(x / 55.0 - time * 2));
@@ -136,6 +155,13 @@ final class SpaceUi {
         }
 
         private Runnable rightAction;
+        private boolean faded;
+
+        /** Bardziej przezroczysty wygląd. */
+        Button faded() {
+            faded = true;
+            return this;
+        }
 
         /** Akcja pod prawym przyciskiem myszy. */
         Button onRight(Runnable rightAction) {
@@ -160,8 +186,10 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             float h = anim(key, isHovered() || selected.getAsBoolean() ? 1 : 0);
+            int border = mix(0xFF26243F, 0xFF000000 | accent(), h);
+            int fill = mix(0xFF15141F, 0xFF201D33, h);
             box(ctx, getX(), getY(), getWidth(), getHeight(), 6,
-                    mix(0xFF26243F, 0xFF000000 | accent(), h), mix(0xFF15141F, 0xFF201D33, h));
+                    faded ? alpha(border, 0x80) : border, faded ? alpha(fill, 0x60) : fill);
             var font = MinecraftClient.getInstance().textRenderer;
             int ty = getY() + (getHeight() - 8) / 2;
             String raw = getMessage().getString();
@@ -173,7 +201,7 @@ final class SpaceUi {
                         0xFF000000 | accent2());
             } else {
                 ctx.drawCenteredTextWithShadow(font, getMessage(), getX() + getWidth() / 2, ty,
-                        mix(0xFFCFCFE8, 0xFFFFFFFF, h));
+                        mix(0xFFCFCFE8, 0xFFFFFFFF, h) & (faded ? 0xB0FFFFFF : 0xFFFFFFFF));
             }
         }
 

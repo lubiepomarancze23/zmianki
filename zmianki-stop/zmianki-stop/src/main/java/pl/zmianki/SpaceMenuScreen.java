@@ -128,7 +128,7 @@ public class SpaceMenuScreen extends Screen {
                     int n = Visuals.opt("gui.color", 0, Visuals.COLOR_NAMES.length);
                     Visuals.S.set("gui.color", (n + 1) % Visuals.COLOR_NAMES.length);
                     Visuals.S.save();
-                }));
+                }).faded());
 
         int x = left + SIDE + 8, y = top + 38;
         if (tab == 1) {
@@ -196,12 +196,13 @@ public class SpaceMenuScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        applyBlur();
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
         int left = left(), top = top();
 
         // pasek boczny
         ctx.fill(left + SIDE, top + 8, left + SIDE + 1, top + PANEL_H - 8, 0xFF26243F);
-        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, left + 13, top + 9, 0f, 0f, 70, 56, 70, 56);
+        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, left + 13, top + 9, 0f, 0f, 70, 56, 70, 56, 0xB0FFFFFF);
 
         // podświetlenie przesuwa się do wybranej zakładki
         int glide = Math.round(SpaceUi.anim("nav", tab * 24));
@@ -210,8 +211,8 @@ public class SpaceMenuScreen extends Screen {
 
         if (client.player != null) {
             PlayerListEntry me = entry(client.player.getUuid());
-            if (me != null) PlayerSkinDrawer.draw(ctx, me.getSkinTextures(), left + 10, top + PANEL_H - 26, 16);
-            SpaceUi.text(ctx, client.player.getName().getString(), left + 31, top + PANEL_H - 21, 0.7f, 0xFFCFCFE8);
+            if (me != null) PlayerSkinDrawer.draw(ctx, me.getSkinTextures(), left + 10, top + PANEL_H - 26, 16, 0xB0FFFFFF);
+            SpaceUi.text(ctx, client.player.getName().getString(), left + 31, top + PANEL_H - 21, 0.7f, 0xB0CFCFE8);
         }
 
         // nagłówek
