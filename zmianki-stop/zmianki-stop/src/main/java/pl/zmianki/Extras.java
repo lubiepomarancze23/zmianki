@@ -141,6 +141,7 @@ public final class Extras {
         long now = System.currentTimeMillis();
 
         Bits.render(out, m, context.camera());
+        Duch.render(out, m, context.camera());
 
         if (Visuals.on("hat")) {
             float scale = scale("hat");
@@ -240,6 +241,7 @@ public final class Extras {
             NUMBERS.clear();
             RINGS.clear();
             Bits.clear();
+            Duch.clear();
         }
         if (world == null || client.player == null || client.isPaused()) return;
         ticks++;
@@ -493,10 +495,13 @@ public final class Extras {
             int mode = Visuals.opt("watermark.mode", 0, 3);
             String fps = client.getCurrentFps() + " FPS";
             String s = mode == 1 ? "SharkClient" : mode == 2 ? fps : "SharkClient | " + fps;
-            int[] at = Hud.place("watermark", text.getWidth(s) + 10, 13, w, h, cx - text.getWidth(s) / 2 - 5, 3);
-            int x = at[0] + 5, y = at[1];
-            ctx.fill(x - 5, y, x + text.getWidth(s) + 5, y + 13, 0xC015141F);
-            ctx.drawTextWithShadow(text, s, x, y + 3, 0xFF000000 | Visuals.color("watermark.color", 0));
+            float size = scale("watermark");
+            int bw = text.getWidth(s) + 10;
+            int[] at = Hud.place("watermark", (int) (bw * size), (int) (13 * size), w, h, cx - bw / 2, 3);
+            push(ctx, at[0], at[1], size);
+            ctx.fill(0, 0, bw, 13, 0xC015141F);
+            ctx.drawTextWithShadow(text, s, 5, 3, 0xFF000000 | Visuals.color("watermark.color", 0));
+            ctx.getMatrices().pop();
         }
         if (Visuals.on("potions")) potions(ctx, client, w, h);
     }

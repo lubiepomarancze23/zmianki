@@ -138,22 +138,28 @@ public final class Effects {
         });
     }
 
+    /** Czy dany efekt po zabiciu jest włączony; domyślnie jak w dawnym wyborze "Efekt". */
+    static int killDefault(int which) {
+        int style = Visuals.opt("kill.style", 0, 4);
+        return style == which || style == 3 ? 1 : 0;
+    }
+
     private static void kill(MinecraftClient client, Vec3d pos) {
         if (!Visuals.on("kill")) return;
-        int style = Visuals.opt("kill.style", 0, 4); // rozsypanie, piorun, plusk, wszystko
-        if (style == 0 || style == 3) {
+        if (Visuals.opt("kill.ghost", 1, 2) == 1) Duch.spawn(pos);
+        if (Visuals.opt("kill.burst", killDefault(0), 2) == 1) {
             Bits.burst(Visuals.opt("kill.shape", 0, 5), Visuals.color("kill.color", 4), 90,
                     pos.x, pos.y + 1, pos.z, 4, 0.11f);
             sound(client, "block.glass.break", 0.8f, 1f);
         }
-        if (style == 1 || style == 3) {
+        if (Visuals.opt("kill.bolt", killDefault(1), 2) == 1) {
             LightningEntity bolt = new LightningEntity(EntityType.LIGHTNING_BOLT, world);
             bolt.setId(nextId--);
             bolt.refreshPositionAfterTeleport(pos.x, pos.y, pos.z);
             bolt.setCosmetic(true);
             world.addEntity(bolt);
         }
-        if (style == 2 || style == 3) {
+        if (Visuals.opt("kill.splash", killDefault(2), 2) == 1) {
             for (int i = 0; i < 200; i++) {
                 world.addParticle(ParticleTypes.SPLASH, pos.x + (R.nextDouble() - 0.5) * 1.5,
                         pos.y + R.nextDouble(), pos.z + (R.nextDouble() - 0.5) * 1.5, 0, 0.2, 0);

@@ -6,8 +6,10 @@ import net.minecraft.text.Text;
 
 /** Ustawienia jednego efektu (otwierane prawym przyciskiem). */
 public class EffectScreen extends Screen {
-    private static final int PANEL_W = 240, PANEL_H = 210;
+    private static final int PANEL_W = 240, PANEL_H = 230;
     private static final String[] WHO = {"Wszyscy", "Tylko ja", "Tylko inni"};
+
+    private static final String[] ON_OFF = {"Wyłączone", "Włączone"};
 
     private record Option(String label, String key, int def, String[] values) {}
 
@@ -41,7 +43,10 @@ public class EffectScreen extends Screen {
                     o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"),
                     color(1), slider("Rozmiar", "scale"), o("Kto", "who", 0, WHO)};
             case "kill" -> new Option[]{
-                    o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"),
+                    o("Rozsypanie", "burst", Effects.killDefault(0), ON_OFF),
+                    o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
+                    o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
+                    o("Duch", "ghost", 1, ON_OFF),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
                     o("Kolor nieba", "color", 0, skyColors()),
@@ -92,6 +97,7 @@ public class EffectScreen extends Screen {
                     o("Grubość", "thick", 1, "Cienki", "Normalny", "Gruby")};
             case "watermark" -> new Option[]{
                     color(0),
+                    slider("Rozmiar", "scale"),
                     o("Treść", "mode", 0, "Nazwa i FPS", "Nazwa", "FPS")};
             case "potions" -> new Option[]{
                     color(6),

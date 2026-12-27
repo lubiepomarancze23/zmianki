@@ -60,6 +60,22 @@ public class HudEditScreen extends Screen {
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
+    /** Kółko myszy nad elementem zmienia jego wielkość. */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        for (Map.Entry<String, int[]> e : Hud.BOXES.entrySet()) {
+            int[] b = e.getValue();
+            if (vertical != 0 && mouseX >= b[0] && mouseX < b[0] + b[2] && mouseY >= b[1] && mouseY < b[1] + b[3]) {
+                String key = e.getKey() + ".scale";
+                int size = Visuals.S.get(key, 100) + (vertical > 0 ? 5 : -5);
+                Visuals.S.set(key, Math.max(50, Math.min(150, size)));
+                Visuals.S.save();
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+    }
+
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         // bez rozmycia, żeby było widać HUD pod spodem
@@ -76,8 +92,6 @@ public class HudEditScreen extends Screen {
             ctx.fill(b[0] - 1, b[1], b[0], b[1] + b[3], c);
             ctx.fill(b[0] + b[2], b[1], b[0] + b[2] + 1, b[1] + b[3], c);
         }
-        ctx.drawCenteredTextWithShadow(textRenderer, "Przeciągnij elementy myszką (widać tylko włączone)",
-                width / 2, height / 2 + 16, 0xFFFFFFFF);
     }
 
     @Override
