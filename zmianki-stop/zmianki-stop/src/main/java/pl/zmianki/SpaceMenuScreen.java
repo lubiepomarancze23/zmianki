@@ -3,11 +3,13 @@ package pl.zmianki;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
@@ -33,6 +35,8 @@ public class SpaceMenuScreen extends Screen {
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
             {"sky", "Niebo", "Kolor i pora dnia"}, {"weather", "Pogoda", "Deszcz, śnieg i inne"},
             {"fake", "FakePlayer", "Manekin do testów"}};
+
+    private static final Identifier LOGO = Identifier.of("zmianki", "textures/gui/logo.png");
 
     private static final String[] TABS = {"Bomba Mod", "Visuals", "Cheaty"};
 
@@ -98,7 +102,7 @@ public class SpaceMenuScreen extends Screen {
         }
         int left = left(), top = top();
         for (int i = 0; i < TABS.length; i++) {
-            addDrawableChild(new NavButton(left + 8, top + 42 + i * 24, i));
+            addDrawableChild(new NavButton(left + 8, top + 72 + i * 24, i));
         }
         addDrawableChild(new SpaceUi.Button(left + 8, top + PANEL_H - 52, SIDE - 16, 18, Text.literal("● Motyw"),
                 () -> false, () -> {
@@ -168,19 +172,15 @@ public class SpaceMenuScreen extends Screen {
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
         int left = left(), top = top();
-        double time = Util.getMeasuringTimeMs() / 1000.0;
 
         // pasek boczny
         ctx.fill(left + SIDE, top + 8, left + SIDE + 1, top + PANEL_H - 8, 0xFF26243F);
-        SpaceUi.text(ctx, "✦ ZMIANKI", left + 12, top + 14, 1.1f,
-                SpaceUi.mix(0xFF000000 | SpaceUi.accent(), 0xFF000000 | SpaceUi.accent2(),
-                        (float) (0.5 + 0.5 * Math.sin(time * 2))));
-        SpaceUi.text(ctx, "klient visuals", left + 12, top + 27, 0.7f, 0xFF6F6D90);
+        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, left + 13, top + 9, 0f, 0f, 70, 56, 70, 56);
 
         // podświetlenie przesuwa się do wybranej zakładki
         int glide = Math.round(SpaceUi.anim("nav", tab * 24));
-        SpaceUi.round(ctx, left + 8, top + 42 + glide, SIDE - 16, 20, 6, SpaceUi.alpha(SpaceUi.accent(), 60));
-        SpaceUi.round(ctx, left + 8, top + 46 + glide, 2, 12, 1, 0xFF000000 | SpaceUi.accent());
+        SpaceUi.round(ctx, left + 8, top + 72 + glide, SIDE - 16, 20, 6, SpaceUi.alpha(SpaceUi.accent(), 60));
+        SpaceUi.round(ctx, left + 8, top + 76 + glide, 2, 12, 1, 0xFF000000 | SpaceUi.accent());
 
         if (client.player != null) {
             PlayerListEntry me = entry(client.player.getUuid());
