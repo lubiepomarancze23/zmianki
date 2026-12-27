@@ -125,7 +125,7 @@ public final class Visuals {
         int c = 0xFF000000 | color("cross.color", 1);
         int len = 3 + opt("cross.size", 1, 4) * 2;
         int gap = opt("cross.gap", 1, 4) * 2;
-        switch (opt("cross.shape", 0, 5)) {
+        switch (opt("cross.shape", 0, 6)) {
             case 0 -> { // krzyżyk
                 ctx.fill(x - gap - len, y, x - gap, y + 1, c);
                 ctx.fill(x + gap + 1, y, x + gap + 1 + len, y + 1, c);
@@ -147,6 +147,12 @@ public final class Visuals {
                     ctx.fill(x + i, y - i, x + i + 1, y - i + 1, c);
                     ctx.fill(x - i, y + i, x - i + 1, y + i + 1, c);
                     ctx.fill(x + i, y + i, x + i + 1, y + i + 1, c);
+                }
+            }
+            case 5 -> { // pełny X bez przerwy w środku
+                for (int i = -len; i <= len; i++) {
+                    ctx.fill(x + i, y + i, x + i + 1, y + i + 1, c);
+                    ctx.fill(x + i, y - i, x + i + 1, y - i + 1, c);
                 }
             }
             default -> { // ramka

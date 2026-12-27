@@ -4,11 +4,15 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -93,6 +97,12 @@ public final class Extras {
 
     private static float bit(String id) {
         return new float[]{0.05f, 0.09f, 0.15f}[Visuals.opt(id + ".size", 1, 3)];
+    }
+
+    /** Mnożnik animacji totemu na ekranie; 1 to zwykła wielkość. */
+    public static float totemScale() {
+        if (!Visuals.on("totem")) return 1f;
+        return new float[]{0.3f, 0.5f, 0.75f, 1f, 1.4f}[Visuals.opt("totem.screen", 3, 5)];
     }
 
     public static boolean noHurtCam() {
@@ -281,6 +291,55 @@ public final class Extras {
         }
     }
 
+    private static void targetHud(DrawContext ctx, MinecraftClient client, LivingEntity entity, int w, int h) {
+        var text = client.textRenderer;
+        boolean player = entity instanceof AbstractClientPlayerEntity;
+        int height = player ? 62 : 36;
+        float s = scale("targethud");
+        int pos = Visuals.opt("targethud.pos", 0, 3); // przy celowniku, na dole, lewa strona
+        int x = pos == 0 ? w / 2 + 30 : pos == 1 ? w / 2 - (int) (64 * s) : 6;
+        int y = pos == 0 ? h / 2 + 20 : pos == 1 ? h - 60 - (int) (height * s) : 90;
+        float part = Math.max(0, Math.min(1, entity.getHealth() / entity.getMaxHealth()));
+        int left = player ? 36 : 8;
+
+        push(ctx, x, y, s);
+        SpaceUi.box(ctx, 0, 0, 128, height, 8, 0x804A4770, 0x900E0D18);
+        ctx.drawTextWithShadow(text, entity.getName().getString(), left, 7, 0xFFFFFFFF);
+        ctx.drawTextWithShadow(text, String.format("%.1f HP", entity.getHealth()), left, 17, 0xFFB9B7D6);
+        SpaceUi.round(ctx, left, 28, 122 - left, 5, 2, 0xA026243F);
+        SpaceUi.round(ctx, left, 28, Math.max(4, (int) ((122 - left) * part)), 5, 2,
+                0xFF000000 | Visuals.color("targethud.color", 0));
+        if (entity instanceof AbstractClientPlayerEntity p) {
+            face(ctx, p.getSkinTextures().texture(), 6, 7);
+            ItemStack[] items = {p.getEquippedStack(EquipmentSlot.HEAD), p.getEquippedStack(EquipmentSlot.CHEST),
+                    p.getEquippedStack(EquipmentSlot.LEGS), p.getEquippedStack(EquipmentSlot.FEET),
+                    p.getMainHandStack(), p.getOffHandStack()};
+            for (int i = 0; i < items.length; i++) {
+                int ix = 6 + i * 20;
+                SpaceUi.round(ctx, ix, 39, 18, 18, 5, 0x80292741);
+                if (items[i].isEmpty()) continue;
+                ctx.drawItem(items[i], ix + 1, 40);
+                ctx.drawStackOverlay(text, items[i], ix + 1, 40);
+            }
+        }
+        ctx.getMatrices().pop();
+    }
+
+    /** Twarz 24x24 z zaokrąglonymi rogami: rysowana wiersz po wierszu, z nakładką (czapką). */
+    private static void face(DrawContext ctx, Identifier skin, int x, int y) {
+        int size = 24, radius = 7;
+        for (int row = 0; row < size; row++) {
+            int edge = Math.min(row, size - 1 - row);
+            double d = radius - edge - 0.5;
+            int in = edge < radius ? radius - (int) Math.round(Math.sqrt(radius * radius - d * d)) : 0;
+            // skóra 64x64 powiększona 3 razy: twarz zaczyna się w (24, 24), nakładka w (120, 24)
+            for (int u : new int[]{24, 120}) {
+                ctx.drawTexture(RenderLayer::getGuiTextured, skin, x + in, y + row, u + in, 24 + row,
+                        size - 2 * in, 1, 192, 192);
+            }
+        }
+    }
+
     static void hud(DrawContext ctx, MinecraftClient client, int w, int h) {
         var text = client.textRenderer;
         var me = client.player;
@@ -343,18 +402,7 @@ public final class Extras {
         }
         if (Visuals.on("targethud") && target != null
                 && (!(target instanceof PlayerEntity p) || Effects.visible(p))) {
-            float s = scale("targethud");
-            int pos = Visuals.opt("targethud.pos", 0, 3); // przy celowniku, na dole, lewa góra
-            int x = pos == 0 ? cx + 30 : pos == 1 ? cx - (int) (60 * s) : 6;
-            int y = pos == 0 ? cy + 30 : pos == 1 ? h - 90 - (int) (30 * s) : 90;
-            float part = Math.max(0, Math.min(1, target.getHealth() / target.getMaxHealth()));
-            push(ctx, x, y, s);
-            ctx.fill(0, 0, 120, 30, 0xC015141F);
-            ctx.drawTextWithShadow(text, target.getName().getString(), 6, 6, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(text, String.format("%.1f", target.getHealth()), 94, 6, 0xFFB9B7D6);
-            ctx.fill(6, 20, 114, 24, 0xFF26243F);
-            ctx.fill(6, 20, 6 + (int) (108 * part), 24, 0xFF000000 | Visuals.color("targethud.color", 0));
-            ctx.getMatrices().pop();
+            targetHud(ctx, client, target, w, h);
         }
         if (Visuals.on("watermark")) {
             int mode = Visuals.opt("watermark.mode", 0, 3);

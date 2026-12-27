@@ -46,7 +46,7 @@ public class EffectScreen extends Screen {
             case "weather" -> new Option[]{
                     o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiazdy")};
             case "cross" -> new Option[]{
-                    o("Kształt", "shape", 0, "Krzyżyk", "Kropka", "Kółko", "Iks", "Ramka"), color(1),
+                    o("Kształt", "shape", 0, "Krzyżyk", "Kropka", "Kółko", "Iks", "Ramka", "Pełny X"), color(1),
                     o("Rozmiar", "size", 1, "Mały", "Sredni", "Duży", "Ogromny"),
                     o("Przerwa", "gap", 1, "Brak", "Mała", "Srednia", "Duża")};
             case "fake" -> new Option[]{o("Zachowanie", "move", 0, "Stoi", "Chodzi w kółko")};
@@ -74,7 +74,8 @@ public class EffectScreen extends Screen {
             case "totem" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
                     color(5),
-                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo")};
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
+                    o("Totem na ekranie", "screen", 3, "Bardzo mały", "Mały", "Średni", "Normalny", "Duży")};
             case "targethud" -> new Option[]{
                     color(0),
                     o("Rozmiar", "size", 1, "Mały", "Średni", "Duży"),

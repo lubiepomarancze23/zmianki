@@ -68,6 +68,22 @@ public class SpaceMenuScreen extends Screen {
 
     private Map<UUID, String> shown = new LinkedHashMap<>();
     private int scroll;
+    private net.minecraft.client.gui.widget.TextFieldWidget search;
+
+    /** Przebudowuje ekran bez gubienia kursora w wyszukiwarce. */
+    private void rebuild() {
+        boolean typing = search != null && getFocused() == search;
+        clearAndInit();
+        if (typing) setFocused(search);
+    }
+
+    private boolean matches(String text) {
+        return search == null || text.toLowerCase().contains(search.getText().trim().toLowerCase());
+    }
+
+    private int searchX() {
+        return left() + PANEL_W - 130;
+    }
     private static int effectRow;
 
     public SpaceMenuScreen() {
@@ -80,7 +96,10 @@ public class SpaceMenuScreen extends Screen {
         BOMBS.values().removeIf(b -> now > b.end() + BOOM);
         Map<UUID, String> found = new LinkedHashMap<>();
         BOMBS.forEach((id, bomb) -> found.put(id, bomb.name()));
-        if (client.world == null || client.player == null) return found;
+        if (client.world == null || client.player == null) {
+            found.values().removeIf(n -> !matches(n));
+            return found;
+        }
         List<PlayerEntity> near = new ArrayList<>(client.world.getPlayers());
         near.sort((a, b) -> a.getName().getString().compareToIgnoreCase(b.getName().getString()));
         for (PlayerEntity p : near) {
@@ -93,7 +112,12 @@ public class SpaceMenuScreen extends Screen {
             if (!nick.matches("\\.?[A-Za-z0-9_]{3,16}")) continue;
             found.putIfAbsent(p.getUuid(), nick);
         }
+        found.values().removeIf(n -> !matches(n));
         return found;
+    }
+
+    private List<String[]> effects() {
+        return java.util.Arrays.stream(EFFECTS).filter(e -> matches(e[1] + " " + e[2])).toList();
     }
 
     private PlayerListEntry entry(UUID id) {
@@ -130,12 +154,29 @@ public class SpaceMenuScreen extends Screen {
                     Visuals.S.save();
                 }).faded());
 
+        if (search == null) {
+            search = new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer, 0, 0, 100, 10,
+                    Text.literal("Szukaj"));
+            search.setDrawsBackground(false);
+            search.setPlaceholder(Text.literal("§8Szukaj..."));
+            search.setMaxLength(20);
+            search.setChangedListener(value -> {
+                effectRow = 0;
+                scroll = 0;
+                rebuild();
+            });
+        }
+        search.setPosition(searchX() + 18, top + 14);
+        addDrawableChild(search);
+
         int x = left + SIDE + 8, y = top + 38;
         if (tab == 1) {
-            for (int i = effectRow * 2; i < EFFECTS.length && i < effectRow * 2 + 10; i++) {
+            List<String[]> effects = effects();
+            for (int i = effectRow * 2; i < effects.size() && i < effectRow * 2 + 10; i++) {
                 int n = i - effectRow * 2;
-                String id = EFFECTS[i][0], name = EFFECTS[i][1];
-                addDrawableChild(new Card(x + (n % 2) * 146, y + (n / 2) * 39, 142, 35, n, id, name, EFFECTS[i][2],
+                String[] effect = effects.get(i);
+                String id = effect[0], name = effect[1];
+                addDrawableChild(new Card(x + (n % 2) * 146, y + (n / 2) * 39, 142, 35, n, id, name, effect[2],
                         () -> id.equals("fake") ? Effects.fakeOn : Visuals.on(id),
                         () -> {
                             if (id.equals("fake")) Effects.fakeOn = !Effects.fakeOn;
@@ -147,14 +188,15 @@ public class SpaceMenuScreen extends Screen {
         }
 
         if (tab == 2) {
-            addDrawableChild(new Card(x, y, 288, 35, 0, "zmianki", "Zmianki", "Blokuje losowanie w wybranym zakresie",
+            int row = 0;
+            if (matches("Zmianki losowanie")) addDrawableChild(new Card(x, y + 39 * row++, 288, 35, 0, "zmianki", "Zmianki", "Blokuje losowanie w wybranym zakresie",
                     () -> Config.INSTANCE.enabled,
                     () -> {
                         Config.INSTANCE.enabled = !Config.INSTANCE.enabled;
                         Config.INSTANCE.save();
                     },
                     () -> client.setScreen(new ConfigScreen(this))));
-            addDrawableChild(new Card(x, y + 39, 288, 35, 1, "percent", "Procenty", "Procent z miecza pod celownikiem",
+            if (matches("Procenty miecz")) addDrawableChild(new Card(x, y + 39 * row, 288, 35, 1, "percent", "Procenty", "Procent z miecza pod celownikiem",
                     () -> Visuals.S.percent,
                     () -> {
                         Visuals.S.percent = !Visuals.S.percent;
@@ -175,20 +217,20 @@ public class SpaceMenuScreen extends Screen {
 
     @Override
     public void tick() {
-        if (tab == 0 && !findPlayers().equals(shown)) clearAndInit();
+        if (tab == 0 && !findPlayers().equals(shown)) rebuild();
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         if (tab == 1 && vertical != 0) {
-            int max = (EFFECTS.length + 1) / 2 - 5;
+            int max = Math.max(0, (effects().size() + 1) / 2 - 5);
             effectRow = Math.max(0, Math.min(effectRow - (int) Math.signum(vertical), max));
-            clearAndInit();
+            rebuild();
             return true;
         }
         if (tab == 0 && vertical != 0) {
             scroll = Math.max(0, Math.min(scroll - (int) Math.signum(vertical), shown.size() - ROWS));
-            clearAndInit();
+            rebuild();
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
@@ -218,9 +260,13 @@ public class SpaceMenuScreen extends Screen {
         // nagłówek
         int x = left + SIDE + 8;
         SpaceUi.text(ctx, TABS[tab], x, top + 13, 1.3f, 0xFFFFFFFF);
-        String hint = tab == 0 ? "lewy: start   prawy: stop" : "lewy: włącz   prawy: ustawienia";
-        SpaceUi.text(ctx, hint, left + PANEL_W - 10 - (int) (textRenderer.getWidth(hint) * 0.7f),
-                top + 16, 0.7f, 0xFF6F6D90);
+        int sx = searchX(), sy = top + 9;
+        SpaceUi.box(ctx, sx, sy, 120, 17, 7, getFocused() == search ? 0xB0000000 | SpaceUi.accent() : 0x804A4770,
+                0x6015141F);
+        // lupa
+        SpaceUi.round(ctx, sx + 6, sy + 4, 7, 7, 3, 0xC0CFCFE8);
+        SpaceUi.round(ctx, sx + 7, sy + 5, 5, 5, 2, 0xFF1D1B2D);
+        for (int i = 0; i < 3; i++) ctx.fill(sx + 11 + i, sy + 10 + i, sx + 13 + i, sy + 11 + i, 0xC0CFCFE8);
         ctx.fill(x, top + 30, left + PANEL_W - 10, top + 31, 0xFF26243F);
 
         if (tab != 0) return;
@@ -234,7 +280,7 @@ public class SpaceMenuScreen extends Screen {
             ctx.drawTextWithShadow(textRenderer, nick, x + 27, y + 7, 0xFFFFFFFF);
         }
         if (shown.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer, "Brak graczy w promieniu 30 kratek",
+            ctx.drawCenteredTextWithShadow(textRenderer, search.getText().isEmpty() ? "Brak graczy w promieniu 30 kratek" : "Nic nie znaleziono",
                     x + (PANEL_W - SIDE - 16) / 2, top + 120, 0xFF6F6D90);
         }
     }
@@ -262,9 +308,15 @@ public class SpaceMenuScreen extends Screen {
         }
 
         @Override
+        public void playDownSound(net.minecraft.client.sound.SoundManager sounds) {
+            sounds.play(net.minecraft.client.sound.PositionedSoundInstance.master(
+                    net.minecraft.sound.SoundEvent.of(Identifier.ofVanilla("block.amethyst_block.chime")), 1.2f, 0.6f));
+        }
+
+        @Override
         public void onPress() {
             switchTab(index);
-            SpaceMenuScreen.this.clearAndInit();
+            SpaceMenuScreen.this.rebuild();
         }
 
         @Override
