@@ -8,7 +8,8 @@ import java.nio.file.Path;
 public class Config {
     public double min = 20;
     public double max = 100;
-    public String title = "zmian";
+    public String title = "";
+    public int slot = -1;
     public boolean enabled = true;
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("zmianki.json");
