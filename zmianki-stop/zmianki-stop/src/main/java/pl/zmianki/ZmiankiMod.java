@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -14,21 +15,22 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import pl.zmianki.mixin.SlotAccessor;
 
 public class ZmiankiMod implements ClientModInitializer {
-    /** Komenda zamyka czat po wykonaniu, więc ekran otwieramy dopiero w następnym ticku. */
-    private boolean openBind;
-
     @Override
     public void onInitializeClient() {
         Visuals.init();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.zmianki.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.zmianki"));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {
-            for (String name : new String[]{"sharkvisualsbind", "sharkvisualsbid"}) {
-                dispatcher.register(ClientCommandManager.literal(name).executes(context -> {
-                    openBind = true;
+            var root = ClientCommandManager.literal("sharkvisuals");
+            for (String name : new String[]{"goast", "ghost"}) {
+                root.then(ClientCommandManager.literal(name).executes(context -> {
+                    Effects.fakeOn = !Effects.fakeOn; // drugie wpisanie usuwa FakePlayera
+                    context.getSource().sendFeedback(Text.literal(
+                            Effects.fakeOn ? "§bFakePlayer włączony" : "§7FakePlayer wyłączony"));
                     return 1;
                 }));
             }
+            dispatcher.register(root);
         });
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof HandledScreen<?> hs)) return;
@@ -52,10 +54,6 @@ public class ZmiankiMod implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed()) client.setScreen(new SpaceMenuScreen());
-            if (openBind) {
-                openBind = false;
-                client.setScreen(new BindScreen(key));
-            }
         });
     }
 }

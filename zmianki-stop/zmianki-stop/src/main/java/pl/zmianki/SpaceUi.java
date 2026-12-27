@@ -255,6 +255,8 @@ final class SpaceUi {
         public void onRelease(double mouseX, double mouseY) {
             super.onRelease(mouseX, mouseY);
             Visuals.S.save();
+            // po puszczeniu suwaka tonu od razu słychać, jak brzmi
+            if (key.equals("hit.scale")) Effects.bell(MinecraftClient.getInstance(), 1f);
         }
     }
 

@@ -18,6 +18,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
@@ -32,7 +33,7 @@ import java.util.UUID;
 public final class Effects {
     private static final Random R = new Random();
     private static final String[] HIT_SOUNDS = {
-            "entity.experience_orb.pickup", "block.note_block.pling", "block.note_block.bell",
+            "entity.experience_orb.pickup", "block.note_block.pling", "block.bell.use",
             "entity.arrow.hit_player", "block.anvil.land", "entity.cat.ambient",
             "entity.chicken.egg", "block.amethyst_block.chime", "block.glass.break"};
 
@@ -41,7 +42,7 @@ public final class Effects {
 
     private static ClientWorld world;
     private static int ticks;
-    private static int nextId = -1000;
+    static int nextId = -1000;
     private static float savedRain, savedThunder;
     private static boolean weatherForced;
 
@@ -74,9 +75,15 @@ public final class Effects {
                 fake != null && entity == fake ? ActionResult.FAIL : ActionResult.PASS);
     }
 
-    private static void sound(MinecraftClient client, String id, float pitch, float volume) {
+    static void sound(MinecraftClient client, String id, float pitch, float volume) {
         client.getSoundManager().play(PositionedSoundInstance.master(
                 SoundEvent.of(Identifier.ofVanilla(id)), pitch, volume));
+    }
+
+    /** Dzwonek z tonem z suwaka (0.50 - 1.50). */
+    static void bell(MinecraftClient client, float pitch) {
+        float volume = new float[]{0.3f, 0.6f, 1f}[Visuals.opt("hit.volume", 1, 3)];
+        Dzwonek.play(volume * client.options.getSoundVolume(SoundCategory.MASTER), pitch * Visuals.scale("hit"));
     }
 
     static void hitSound(MinecraftClient client) {
@@ -85,6 +92,10 @@ public final class Effects {
         int i = Visuals.opt("hit.sound", 0, HIT_SOUNDS.length + 1);
         if (i == HIT_SOUNDS.length) i = R.nextInt(HIT_SOUNDS.length); // losowy
         float pitch = Visuals.opt("hit.pitch", 0, 2) == 1 ? 0.7f + R.nextFloat() * 0.8f : 1f;
+        if (i == 2) { // prawdziwy dzwonek; słucha też głównej głośności gry
+            bell(client, pitch);
+            return;
+        }
         sound(client, HIT_SOUNDS[i], pitch, volume);
     }
 
@@ -101,6 +112,7 @@ public final class Effects {
 
         tickFake(client);
         tickKills(client);
+        Duch.tick(client);
         tickWeather(client);
 
         for (PlayerEntity p : world.getPlayers()) {
@@ -111,7 +123,7 @@ public final class Effects {
     /** Tylko gracze, których i tak widzę: nic nie zdradza tych za ścianą ani skradających się. */
     static boolean visible(PlayerEntity p) {
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
-        if (me == null || p.isInvisible()) return false;
+        if (me == null || p.isInvisible() || p instanceof Duch.Actor) return false;
         return p == me || (!p.isSneaking() && me.squaredDistanceTo(p) <= 32 * 32 && me.canSee(p));
     }
 
@@ -131,7 +143,7 @@ public final class Effects {
             PlayerEntity p = e.getKey();
             if (now - e.getValue() > 5000) return true;
             if (p.isDead()) {
-                kill(client, p.getPos());
+                kill(client, p);
                 return true;
             }
             return false;
@@ -144,9 +156,10 @@ public final class Effects {
         return style == which || style == 3 ? 1 : 0;
     }
 
-    private static void kill(MinecraftClient client, Vec3d pos) {
+    private static void kill(MinecraftClient client, PlayerEntity target) {
+        Vec3d pos = target.getPos();
         if (!Visuals.on("kill")) return;
-        if (Visuals.opt("kill.ghost", 1, 2) == 1) Duch.spawn(pos);
+        if (Visuals.opt("kill.ghost", 1, 2) == 1) Duch.spawn(client, target);
         if (Visuals.opt("kill.burst", killDefault(0), 2) == 1) {
             Bits.burst(Visuals.opt("kill.shape", 0, 5), Visuals.color("kill.color", 4), 90,
                     pos.x, pos.y + 1, pos.z, 4, 0.11f);
@@ -247,7 +260,7 @@ public final class Effects {
         fake.animateDamage(0);
         sound(client, "entity.player.hurt", 1f, 0.7f);
         if (++fakeHits >= 5) {
-            kill(client, fake.getPos());
+            kill(client, fake);
             removeFake();
             fakeRespawn = System.currentTimeMillis() + 2000;
         }

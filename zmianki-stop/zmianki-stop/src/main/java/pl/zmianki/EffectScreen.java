@@ -33,7 +33,8 @@ public class EffectScreen extends Screen {
                     o("Dźwięk", "sound", 0, "Expa", "Pling", "Dzwonek", "Strzała", "Kowadło", "Kotek",
                             "Jajko", "Kryształ", "Szkło", "Losowy"),
                     o("Głosnosć", "volume", 1, "Cicho", "Srednio", "Głosno"),
-                    o("Ton", "pitch", 0, "Stały", "Losowy")};
+                    o("Ton", "pitch", 0, "Stały", "Losowy"),
+                    slider("Ton dzwonka", "scale")};
             case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale")};
             case "trail" -> new Option[]{
                     o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
@@ -46,7 +47,7 @@ public class EffectScreen extends Screen {
                     o("Rozsypanie", "burst", Effects.killDefault(0), ON_OFF),
                     o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
                     o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
-                    o("Duch", "ghost", 1, ON_OFF),
+                    o("Pałkarz i duch", "ghost", 1, ON_OFF),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
                     o("Kolor nieba", "color", 0, skyColors()),
