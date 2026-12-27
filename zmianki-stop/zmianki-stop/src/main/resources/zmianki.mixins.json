@@ -1,2 +1,2 @@
 { "required": true, "package": "pl.zmianki.mixin", "compatibilityLevel": "JAVA_21",
-  "client": ["ClickMixin", "SlotAccessor"], "injectors": { "defaultRequire": 1 } }
+  "client": ["ClickMixin", "SlotAccessor", "CrosshairMixin", "SkyMixin", "TimeMixin"], "injectors": { "defaultRequire": 1 } }

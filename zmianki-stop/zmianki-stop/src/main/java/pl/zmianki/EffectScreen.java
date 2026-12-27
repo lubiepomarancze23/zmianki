@@ -6,8 +6,59 @@ import net.minecraft.text.Text;
 
 /** Ustawienia jednego efektu (otwierane prawym przyciskiem). */
 public class EffectScreen extends Screen {
-    private static final int PANEL_W = 240, PANEL_H = 180;
+    private static final int PANEL_W = 240, PANEL_H = 210;
     private static final String[] SIZE_NAMES = {"Bardzo mały", "Mały", "Normalny", "Duży", "Ogromny"};
+    private static final String[] WHO = {"Wszyscy", "Tylko ja", "Tylko inni"};
+
+    private record Option(String label, String key, int def, String[] values) {}
+
+    private static Option o(String label, String key, int def, String... values) {
+        return new Option(label, key, def, values);
+    }
+
+    private static Option color(int def) {
+        return new Option("Kolor", "color", def, Visuals.COLOR_NAMES);
+    }
+
+    private static Option[] options(String id) {
+        return switch (id) {
+            case "percent" -> new Option[]{o("Rozmiar", "size", 2, SIZE_NAMES), color(5)};
+            case "hit" -> new Option[]{
+                    o("Dźwięk", "sound", 0, "Expa", "Pling", "Dzwonek", "Strzała", "Kowadło", "Kotek",
+                            "Jajko", "Kryształ", "Szkło", "Losowy"),
+                    o("Głośność", "volume", 1, "Cicho", "Średnio", "Głośno"),
+                    o("Ton", "pitch", 0, "Stały", "Losowy")};
+            case "keys" -> new Option[]{color(0), o("Rozmiar", "size", 2, SIZE_NAMES),
+                    o("Pozycja", "pos", 0, "Lewa góra", "Prawa góra", "Lewy dół", "Prawy dół")};
+            case "trail" -> new Option[]{
+                    o("Styl", "style", 0, "Pył", "Ogień", "Serca", "Blask", "Dusze", "Płatki"),
+                    color(0), o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"), o("Kto", "who", 0, WHO)};
+            case "aura" -> new Option[]{
+                    o("Styl", "style", 0, "Pierścień", "Spirala", "Orbita", "Korona"),
+                    color(1), o("Rozmiar", "size", 1, "Mała", "Średnia", "Duża"), o("Kto", "who", 0, WHO)};
+            case "kill" -> new Option[]{
+                    o("Efekt", "style", 0, "Rozsypanie", "Piorun", "Plusk", "Wszystko"), color(4)};
+            case "sky" -> new Option[]{
+                    o("Kolor nieba", "color", 0, skyColors()),
+                    o("Pora", "time", 0, "Z serwera", "Dzień", "Zachód", "Noc", "Północ")};
+            case "weather" -> new Option[]{
+                    o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Śnieg", "Płatki wiśni", "Gwiezdny pył")};
+            case "cross" -> new Option[]{
+                    o("Kształt", "shape", 0, "Krzyżyk", "Kropka", "Kółko", "Iks", "Ramka"), color(1),
+                    o("Rozmiar", "size", 1, "Mały", "Średni", "Duży", "Ogromny"),
+                    o("Przerwa", "gap", 1, "Brak", "Mała", "Średnia", "Duża")};
+            case "fake" -> new Option[]{o("Zachowanie", "move", 0, "Stoi", "Chodzi w kółko")};
+            default -> new Option[0];
+        };
+    }
+
+    /** Kolory z listy i na końcu opcja bez zmiany koloru. */
+    private static String[] skyColors() {
+        String[] all = java.util.Arrays.copyOf(Visuals.COLOR_NAMES, Visuals.COLOR_NAMES.length + 1);
+        all[all.length - 1] = "Zwykły";
+        return all;
+    }
+
     private final Screen parent;
     private final String id;
     private int row;
@@ -21,19 +72,16 @@ public class EffectScreen extends Screen {
     @Override
     protected void init() {
         row = 0;
-        option("Rozmiar", "size", 2, SIZE_NAMES);
-        option("Kolor", "color", 5, Visuals.COLOR_NAMES);
+        for (Option option : options(id)) {
+            String full = id + "." + option.key();
+            int current = Visuals.opt(full, option.def(), option.values().length);
+            button(Text.literal(option.label() + ": §e" + option.values()[current]), () -> {
+                Visuals.S.set(full, (current + 1) % option.values().length);
+                Visuals.S.save();
+                clearAndInit();
+            });
+        }
         button(Text.literal("« Wróć"), this::close);
-    }
-
-    private void option(String label, String key, int def, String[] values) {
-        String full = id + "." + key;
-        int current = Math.floorMod(Visuals.S.get(full, def), values.length);
-        button(Text.literal(label + ": §e" + values[current]), () -> {
-            Visuals.S.set(full, (current + 1) % values.length);
-            Visuals.S.save();
-            clearAndInit();
-        });
     }
 
     private void button(Text text, Runnable action) {

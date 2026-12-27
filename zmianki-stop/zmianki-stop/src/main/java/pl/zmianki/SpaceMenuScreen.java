@@ -15,18 +15,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Główne menu z zakładkami Bomba Mod i Cheaty. */
+/** Główne menu z zakładkami Bomba Mod, Visuals i Cheaty. */
 public class SpaceMenuScreen extends Screen {
     private static final int PANEL_W = 320, PANEL_H = 232;
     private static final int ROWS = 7, RANGE = 30;
     private static final long TIME = 60_000, BOOM = 3_000;
 
-    private static boolean cheats = false;
+    /** 0 = Bomba Mod, 1 = Visuals, 2 = Cheaty. */
+    private static int tab = 0;
+
+    private static final String[][] EFFECTS = {
+            {"hit", "Dźwięki trafień"}, {"keys", "Klawisze WSAD"},
+            {"trail", "Ślady kroków"}, {"aura", "Aury"},
+            {"kill", "Efekt zabicia"}, {"cross", "Celownik"},
+            {"sky", "Niebo"}, {"weather", "Pogoda"},
+            {"fake", "FakePlayer"}};
 
     /** Odliczania działają dalej po zamknięciu menu. */
     private static final Map<UUID, Bomb> BOMBS = new LinkedHashMap<>();
 
-    private record Bomb(String name, long end, long start, int seed) {}
+    private record Bomb(String name, long end) {}
 
     private Map<UUID, String> shown = new LinkedHashMap<>();
     private int scroll;
@@ -64,12 +72,28 @@ public class SpaceMenuScreen extends Screen {
     @Override
     protected void init() {
         int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
-        addDrawableChild(new SpaceUi.Button(left + 16, top + 28, 140, 20, Text.literal("● Bomba Mod"),
-                () -> !cheats, () -> { cheats = false; clearAndInit(); }));
-        addDrawableChild(new SpaceUi.Button(left + 164, top + 28, 140, 20, Text.literal("☄ Cheaty"),
-                () -> cheats, () -> { cheats = true; clearAndInit(); }));
+        addDrawableChild(new SpaceUi.Button(left + 16, top + 28, 94, 20, Text.literal("● Bomba Mod"),
+                () -> tab == 0, () -> { tab = 0; clearAndInit(); }));
+        addDrawableChild(new SpaceUi.Button(left + 113, top + 28, 94, 20, Text.literal("✦ Visuals"),
+                () -> tab == 1, () -> { tab = 1; clearAndInit(); }));
+        addDrawableChild(new SpaceUi.Button(left + 210, top + 28, 94, 20, Text.literal("☄ Cheaty"),
+                () -> tab == 2, () -> { tab = 2; clearAndInit(); }));
 
-        if (cheats) {
+        if (tab == 1) {
+            for (int i = 0; i < EFFECTS.length; i++) {
+                String id = EFFECTS[i][0], name = EFFECTS[i][1];
+                boolean on = id.equals("fake") ? Effects.fakeOn : Visuals.on(id);
+                addDrawableChild(new SpaceUi.Button(left + 16 + (i % 2) * 146, top + 58 + (i / 2) * 28, 142, 24,
+                        Text.literal((on ? "§a● " : "§7○ ") + name), () -> on, () -> {
+                            if (id.equals("fake")) Effects.fakeOn = !Effects.fakeOn;
+                            else Visuals.toggle(id);
+                            clearAndInit();
+                        }).onRight(() -> client.setScreen(new EffectScreen(this, id, name))));
+            }
+            return;
+        }
+
+        if (tab == 2) {
             boolean on = Config.INSTANCE.enabled;
             addDrawableChild(new SpaceUi.Button(left + 16, top + 60, 288, 24,
                     Text.literal((on ? "§a● " : "§7○ ") + "Zmianki"), () -> on, () -> {
@@ -98,12 +122,12 @@ public class SpaceMenuScreen extends Screen {
 
     @Override
     public void tick() {
-        if (!cheats && !findPlayers().equals(shown)) clearAndInit();
+        if (tab == 0 && !findPlayers().equals(shown)) clearAndInit();
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        if (!cheats && vertical != 0) {
+        if (tab == 0 && vertical != 0) {
             scroll = Math.max(0, Math.min(scroll - (int) Math.signum(vertical), shown.size() - ROWS));
             clearAndInit();
             return true;
@@ -114,7 +138,11 @@ public class SpaceMenuScreen extends Screen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
-        if (cheats) return;
+        if (tab == 1) {
+            ctx.drawCenteredTextWithShadow(textRenderer, "Lewy: włącz / wyłącz   Prawy: ustawienia",
+                    width / 2, (height - PANEL_H) / 2 + PANEL_H - 24, 0xFF8B8BB5);
+        }
+        if (tab != 0) return;
         int left = (width - PANEL_W) / 2, top = (height - PANEL_H) / 2;
         List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
@@ -125,18 +153,6 @@ public class SpaceMenuScreen extends Screen {
             PlayerListEntry entry = entry(list.get(scroll + i).getKey());
             if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), left + 21, y + 3, 16);
             ctx.drawTextWithShadow(textRenderer, nick, left + 42, y + 7, 0xFFFFFFFF);
-            if (entry != null) {
-                Bomb bomb = BOMBS.get(list.get(scroll + i).getKey());
-                int ms;
-                if (bomb != null) {
-                    double elapsed = (System.currentTimeMillis() - bomb.start()) / 1000.0;
-                    ms = entry.getLatency() + bomb.seed() + (int) (elapsed * (6 + bomb.seed() % 5));
-                } else {
-                    ms = entry.getLatency();
-                }
-                int color = ms < 80 ? 0xFF4ADE80 : ms < 150 ? 0xFFFACC15 : 0xFFF87171;
-                ctx.drawTextWithShadow(textRenderer, ms + " ms", left + 48 + textRenderer.getWidth(nick), y + 7, color);
-            }
         }
     }
 
@@ -145,7 +161,7 @@ public class SpaceMenuScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
         int top = (height - PANEL_H) / 2;
         ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, top + 12, 0xFFC4B5FD);
-        if (!cheats && shown.isEmpty()) {
+        if (tab == 0 && shown.isEmpty()) {
             ctx.drawCenteredTextWithShadow(textRenderer, "Nie widać graczy w promieniu 30 kratek",
                     width / 2, top + 110, 0xFF8B8BB5);
         }
@@ -170,7 +186,7 @@ public class SpaceMenuScreen extends Screen {
         @Override
         public void onPress() {
             long now = System.currentTimeMillis();
-            BOMBS.put(id, new Bomb(name, now + TIME, now, new java.util.Random(id.hashCode()).nextInt(40)));
+            BOMBS.put(id, new Bomb(name, now + TIME));
         }
 
         @Override
