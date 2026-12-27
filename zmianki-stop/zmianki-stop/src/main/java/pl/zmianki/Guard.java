@@ -91,7 +91,7 @@ public class Guard {
         long now = System.currentTimeMillis();
         if (now < waitUntil && (!found || state.equals(before))) return true;
         before = state;
-        waitUntil = now + 150;
+        waitUntil = now + 90;
         return false;
     }
 }
