@@ -11,6 +11,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.util.math.RotationAxis;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -85,6 +86,9 @@ public class SpaceMenuScreen extends Screen {
         return left() + PANEL_W - 130;
     }
     private static int effectRow;
+    /** Kiedy i w którą stronę ostatnio przewinięto Visuals. */
+    private static long scrollAt;
+    private static int scrollDir;
 
     public SpaceMenuScreen() {
         super(Text.literal("MENU"));
@@ -223,8 +227,13 @@ public class SpaceMenuScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         if (tab == 1 && vertical != 0) {
             int max = Math.max(0, (effects().size() + 1) / 2 - 5);
-            effectRow = Math.max(0, Math.min(effectRow - (int) Math.signum(vertical), max));
-            rebuild();
+            int next = Math.max(0, Math.min(effectRow - (int) Math.signum(vertical), max));
+            if (next != effectRow) {
+                scrollDir = next > effectRow ? 1 : -1;
+                scrollAt = Util.getMeasuringTimeMs();
+                effectRow = next;
+                rebuild();
+            }
             return true;
         }
         if (tab == 0 && vertical != 0) {
@@ -267,6 +276,18 @@ public class SpaceMenuScreen extends Screen {
         SpaceUi.round(ctx, sx + 7, sy + 5, 5, 5, 2, 0xFF1D1B2D);
         for (int i = 0; i < 3; i++) ctx.fill(sx + 11 + i, sy + 10 + i, sx + 13 + i, sy + 11 + i, 0xC0CFCFE8);
         ctx.fill(x, top + 30, left + PANEL_W - 10, top + 31, 0xFF26243F);
+
+        // pasek przewijania płynnie goni pozycję
+        if (tab == 1) {
+            int rows = (effects().size() + 1) / 2;
+            if (rows > 5) {
+                int track = PANEL_H - 50, thumb = track * 5 / rows;
+                float pos = SpaceUi.anim("scrollbar", effectRow);
+                int ty = top + 38 + Math.round((track - thumb) * pos / (rows - 5));
+                SpaceUi.round(ctx, left + PANEL_W - 6, top + 38, 3, track, 1, 0x6026243F);
+                SpaceUi.round(ctx, left + PANEL_W - 6, ty, 3, thumb, 1, 0xFF000000 | SpaceUi.accent());
+            }
+        }
 
         if (tab != 0) return;
         List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
@@ -373,8 +394,23 @@ public class SpaceMenuScreen extends Screen {
             float on = SpaceUi.anim("on." + id, state.getAsBoolean() ? 1 : 0);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 
+            // po scrollu karty wyskakują falą: lecą, obracają się, rosną i błyskają
+            int turn = scrollDir > 0 ? order : 9 - order;
+            float p = Math.max(0, Math.min(1, (Util.getMeasuringTimeMs() - scrollAt - turn * 35) / 420f));
+            float q = p - 1;
+            float left = -(2.70158f * q * q * q + 1.70158f * q * q); // 1 na początku, 0 na końcu, lekkie odbicie
+            int side = order % 2 == 0 ? -1 : 1;
+            boolean moving = p < 1;
+            if (moving) ctx.enableScissor(SpaceMenuScreen.this.left() + SIDE + 2, SpaceMenuScreen.this.top() + 32,
+                    SpaceMenuScreen.this.left() + PANEL_W - 2, SpaceMenuScreen.this.top() + PANEL_H - 4);
+
             ctx.getMatrices().push();
-            ctx.getMatrices().translate(slide, -hover, 0);
+            ctx.getMatrices().translate(slide + left * 45 * side, -hover + left * 60 * scrollDir, 0);
+            ctx.getMatrices().translate(x + w / 2f, y + h / 2f, 0);
+            ctx.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(left * 14 * side));
+            float zoom = 1 - 0.45f * left;
+            ctx.getMatrices().scale(zoom, zoom, 1);
+            ctx.getMatrices().translate(-x - w / 2f, -y - h / 2f, 0);
             int border = SpaceUi.mix(SpaceUi.mix(0xFF26243F, 0xFF4A4770, hover), 0xFF000000 | SpaceUi.accent(), on * 0.8f);
             SpaceUi.box(ctx, x, y, w, h, 7, border, SpaceUi.mix(0xFF15141F, 0xFF1D1B2D, Math.max(hover, on)));
             SpaceUi.round(ctx, x + 5, y + 8, 2, h - 16, 1, SpaceUi.mix(0xFF3A3858, 0xFF000000 | SpaceUi.accent2(), on));
@@ -382,7 +418,13 @@ public class SpaceMenuScreen extends Screen {
             SpaceUi.text(ctx, description, x + 12, y + 22, 0.55f, 0xFF6F6D90);
             SpaceUi.toggle(ctx, x + w - 39, y + 6, on);
             SpaceUi.text(ctx, "•••", x + w - 14, y + 7, 0.75f, SpaceUi.mix(0xFF6F6D90, 0xFFFFFFFF, hover));
+            if (moving) {
+                SpaceUi.round(ctx, x, y, w, h, 7, SpaceUi.alpha(SpaceUi.accent(), (int) (130 * (1 - p))));
+                int shine = x + (int) ((w - 6) * p);
+                ctx.fill(shine, y + 2, shine + 6, y + h - 2, SpaceUi.alpha(0xFFFFFF, (int) (120 * (1 - p))));
+            }
             ctx.getMatrices().pop();
+            if (moving) ctx.disableScissor();
         }
 
         @Override
