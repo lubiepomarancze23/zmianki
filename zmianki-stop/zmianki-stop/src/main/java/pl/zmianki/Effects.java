@@ -18,7 +18,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
@@ -95,7 +94,7 @@ public final class Effects {
     /** Dzwonek z tonem z suwaka (0.50 - 1.50). */
     static void bell(MinecraftClient client, float pitch) {
         float volume = new float[]{0.3f, 0.6f, 1f}[Visuals.opt("hit.volume", 1, 3)];
-        Dzwonek.play(volume * client.options.getSoundVolume(SoundCategory.MASTER), pitch * Visuals.scale("hit"));
+        Dzwonek.play(-1, volume, pitch * Visuals.scale("hit"));
     }
 
     static void hitSound(MinecraftClient client) {
@@ -110,8 +109,7 @@ public final class Effects {
             return;
         }
         if (i >= HIT_SOUNDS.length) {
-            float master = client.options.getSoundVolume(SoundCategory.MASTER);
-            Dzwonek.play(Dzwonek.synth(i - HIT_SOUNDS.length, volume * master), pitch);
+            Dzwonek.play(i - HIT_SOUNDS.length, volume, pitch);
             return;
         }
         sound(client, HIT_SOUNDS[i], pitch, volume);

@@ -169,6 +169,9 @@ public class SpaceMenuScreen extends Screen {
         search.setPosition(searchX() + 18, top + 14);
         addDrawableChild(search);
 
+        addDrawableChild(new SpaceUi.Button(searchX() - 62, top + 9, 56, 17, Text.literal("Configi"),
+                () -> false, () -> client.setScreen(new ProfileScreen(this))));
+
         int x = left + SIDE + 8, y = top + 38;
         if (tab == 1) {
             List<String[]> effects = effects();

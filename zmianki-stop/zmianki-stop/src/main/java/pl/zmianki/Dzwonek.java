@@ -1,11 +1,11 @@
 package pl.zmianki;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import javax.sound.sampled.LineEvent;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALC10;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 
 /** Jedno "dzyń" jak z prawdziwego dzwonka, liczone w kodzie (bez pliku z dźwiękiem). */
 final class Dzwonek {
@@ -14,11 +14,11 @@ final class Dzwonek {
     private static final double[][] TONES = {
             {880, 1.00, 3}, {883, 0.40, 3}, {1760, 0.20, 5}, {2430, 0.06, 8}};
 
-    private static final ExecutorService PLAYER = Executors.newSingleThreadExecutor(task -> {
-        Thread t = new Thread(task, "dzwonek");
-        t.setDaemon(true);
-        return t;
-    });
+    /** Dźwięki siedzą gotowe w pamięci OpenAL (tego samego, którego używa gra). 0 to dzwonek. */
+    private static final int[] BUFFERS = new int[8];
+    private static final int[] SOURCES = new int[8];
+    private static long context;
+    private static int next;
 
     private Dzwonek() {}
 
@@ -69,22 +69,35 @@ final class Dzwonek {
         return data;
     }
 
-    static void play(float volume, float pitch) {
-        play(samples(volume), pitch);
+    private static boolean prepare() {
+        long now = ALC10.alcGetCurrentContext();
+        if (now == 0) return false;
+        // po zmianie urządzenia audio gra tworzy nowy kontekst i trzeba wszystko załadować od nowa
+        if (now == context && AL10.alIsBuffer(BUFFERS[0])) return true;
+        context = now;
+        for (int i = 0; i < BUFFERS.length; i++) {
+            byte[] data = i == 0 ? samples(1f) : synth(i - 1, 1f);
+            ShortBuffer pcm = ByteBuffer.allocateDirect(data.length).order(ByteOrder.nativeOrder()).asShortBuffer();
+            pcm.put(ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()).flip();
+            BUFFERS[i] = AL10.alGenBuffers();
+            AL10.alBufferData(BUFFERS[i], AL10.AL_FORMAT_MONO16, pcm, RATE);
+        }
+        for (int i = 0; i < SOURCES.length; i++) SOURCES[i] = AL10.alGenSources();
+        return true;
     }
 
-    static void play(byte[] data, float pitch) {
-        PLAYER.execute(() -> {
-            try {
-                Clip clip = AudioSystem.getClip();
-                clip.open(new AudioFormat(RATE * pitch, 16, 1, true, false), data, 0, data.length);
-                clip.addLineListener(event -> {
-                    if (event.getType() == LineEvent.Type.STOP) clip.close();
-                });
-                clip.start();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        });
+    /** kind -1 to dzwonek, 0..6 to dźwięki z synth(). Głośność główną dokłada sama gra. */
+    static void play(int kind, float volume, float pitch) {
+        if (!prepare()) return;
+        int source = SOURCES[next];
+        next = (next + 1) % SOURCES.length;
+        AL10.alSourceStop(source);
+        AL10.alSourcei(source, AL10.AL_BUFFER, BUFFERS[kind + 1]);
+        AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+        AL10.alSource3f(source, AL10.AL_POSITION, 0, 0, 0);
+        AL10.alSourcef(source, AL10.AL_GAIN, volume);
+        AL10.alSourcef(source, AL10.AL_PITCH, pitch);
+        AL10.alSourcePlay(source);
+        AL10.alGetError(); // nie zostawiamy błędu dla kodu gry
     }
 }
