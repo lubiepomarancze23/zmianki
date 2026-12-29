@@ -19,13 +19,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
-/** Główne menu z zakładkami Bomba Mod, Visuals i Cheaty. */
+/** Główne menu z zakładkami Bomba Mod, Visuals, Peleryny i Cheaty. */
 public class SpaceMenuScreen extends Screen {
     private static final int PANEL_W = 400, PANEL_H = 244, SIDE = 96;
     private static final int ROWS = 8, RANGE = 30;
     private static final long TIME = 60_000, BOOM = 3_000;
 
-    /** 0 = Bomba Mod, 1 = Visuals, 2 = Cheaty. */
+    /** 0 = Bomba Mod, 1 = Visuals, 2 = Peleryny, 3 = Cheaty. */
     private static int tab = 0;
 
     /** id, nazwa, krótki opis */
@@ -57,7 +57,7 @@ public class SpaceMenuScreen extends Screen {
 
     private static final Identifier LOGO = Identifier.of("zmianki", "textures/gui/logo.png");
 
-    private static final String[] TABS = {"Bomba Mod", "Visuals", "Cheaty"};
+    private static final String[] TABS = {"Bomba Mod", "Visuals", "Peleryny", "Cheaty"};
 
     private long openedAt = -1;
     private static long tabAt;
@@ -191,6 +191,15 @@ public class SpaceMenuScreen extends Screen {
         }
 
         if (tab == 2) {
+            for (int i = 0; i < Capes.NAMES.length; i++) {
+                if (matches(Capes.NAMES[i])) {
+                    addDrawableChild(new CapeButton(x + (i % 6) * 48, y + (i / 6) * 96, i));
+                }
+            }
+            return;
+        }
+
+        if (tab == 3) {
             int row = 0;
             if (matches("Zmianki losowanie")) addDrawableChild(new Card(x, y + 39 * row++, 288, 35, 0, "zmianki", "Zmianki", "Blokuje losowanie w wybranym zakresie",
                     () -> Config.INSTANCE.enabled,
@@ -314,6 +323,40 @@ public class SpaceMenuScreen extends Screen {
         ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
         super.render(ctx, mouseX, mouseY, delta);
         ctx.getMatrices().pop();
+    }
+
+    /** Podgląd peleryny do wybrania. */
+    private class CapeButton extends PressableWidget {
+        private final int index;
+
+        CapeButton(int x, int y, int index) {
+            super(x, y, 46, 92, Text.literal(Capes.NAMES[index]));
+            this.index = index;
+        }
+
+        @Override
+        public void onPress() {
+            Capes.select(index);
+        }
+
+        @Override
+        protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            boolean active = Capes.selected() == index;
+            SpaceUi.box(ctx, getX(), getY(), width, height, 6,
+                    active || isSelected() ? 0xFF000000 | SpaceUi.accent() : 0xFF26243F, 0xFF15141F);
+            Identifier cape = Capes.texture(index);
+            if (cape != null) {
+                ctx.drawTexture(RenderLayer::getGuiTextured, cape, getX() + 3, getY() + 6, 12f, 12f,
+                        40, 64, 120, 192, 768, 384);
+            }
+            SpaceUi.text(ctx, Capes.NAMES[index], getX() + 5, getY() + 78, 0.7f,
+                    active ? 0xFFFFFFFF : 0xB0CFCFE8);
+        }
+
+        @Override
+        protected void appendClickableNarrations(net.minecraft.client.gui.screen.narration.NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
+        }
     }
 
     /** Zakładka w pasku bocznym. */

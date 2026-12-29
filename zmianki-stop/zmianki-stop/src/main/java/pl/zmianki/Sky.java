@@ -13,10 +13,10 @@ import java.util.Random;
 /** Presety nieba: kolor, pora dnia i ozdoby rysowane na kopule nad światem. */
 final class Sky {
     static final String[] NAMES = {"Brak", "Fioletowa burza", "Czerwona burza", "Niebieska burza",
-            "Galaktyka", "Zorza", "Różowy zachód", "Nocne niebo"};
-    private static final int[] SKY = {0, 0x1A0626, 0x200406, 0x050B22, 0x070514, 0x041018, 0xE8739F, 0x03061A};
-    private static final long[] HOUR = {0, 18000, 18000, 18000, 18000, 18000, 12500, 18000};
-    private static final int[] GLOW = {0, 0xC040FF, 0xFF3040, 0x40A0FF, 0xB8A0FF, 0x40FFA0, 0xFFC0E0, 0xFFFFFF};
+            "Galaktyka", "Zorza", "Różowy zachód", "Nocne niebo", "Śnieżna mgławica"};
+    private static final int[] SKY = {0, 0x1A0626, 0x200406, 0x050B22, 0x070514, 0x041018, 0xE8739F, 0x03061A, 0x8E8E90};
+    private static final long[] HOUR = {0, 18000, 18000, 18000, 18000, 18000, 12500, 18000, 6000};
+    private static final int[] GLOW = {0, 0xC040FF, 0xFF3040, 0x40A0FF, 0xB8A0FF, 0x40FFA0, 0xFFC0E0, 0xFFFFFF, 0xFFFFFF};
 
     private Sky() {}
 
@@ -56,6 +56,7 @@ final class Sky {
         }
         if (p == 6) stars(out, m, radius, now, rgb, 60);
         if (p == 7) stars(out, m, radius, now, rgb, 700);
+        if (p == 8) snowNebula(out, m, radius, now);
     }
 
     /** Punkt na kopule: kąt dookoła i wysokość nad horyzontem (radiany). */
@@ -145,6 +146,35 @@ final class Sky {
             Vec3d a = dome(radius, around, up);
             Vec3d b = dome(radius, around, up + size * 2);
             Glow.line(out, m, a, b, radius * size * 2, radius * size * 2, rgb, alpha);
+        }
+    }
+
+    /** Jasne i ciemne chmury płynące pasem przez niebo, do tego migoczące gwiazdki. */
+    private static void snowNebula(VertexConsumer out, Matrix4f m, double radius, long now) {
+        double drift = now % 600_000 / 600_000.0 * Math.PI * 2;
+        Random r = new Random(11);
+        for (int i = 0; i < 110; i++) {
+            boolean dark = i >= 60;
+            double around = r.nextDouble() * Math.PI * 2 + drift;
+            double up = 0.55 + 0.3 * Math.sin(around - drift) + (r.nextDouble() - 0.5) * (dark ? 0.16 : 0.45)
+                    + 0.02 * Math.sin(now / 3000.0 + i);
+            double size = (dark ? 0.07 : 0.13) + r.nextDouble() * 0.1;
+            cloud(out, m, radius * (1.01 - i * 0.0001), around, up, size,
+                    dark ? 0x505055 : 0xE8E8EC, dark ? 150 : 100);
+        }
+        stars(out, m, radius * 0.98, now, 0xFFFFFF, 220);
+        // duże czteroramienne błyski
+        for (int i = 0; i < 14; i++) {
+            double around = r.nextDouble() * Math.PI * 2, up = 0.15 + r.nextDouble();
+            double light = Math.max(0, Math.sin(now / 700.0 + i * 1.7));
+            double len = 0.035 * light, w = radius * 0.004;
+            int alpha = (int) (255 * light);
+            if (alpha < 8) continue;
+            Vec3d c = dome(radius * 0.97, around, up);
+            for (Vec3d end : new Vec3d[]{dome(radius * 0.97, around, up + len), dome(radius * 0.97, around, up - len),
+                    dome(radius * 0.97, around + len / Math.cos(up), up), dome(radius * 0.97, around - len / Math.cos(up), up)}) {
+                Glow.line(out, m, c, end, w, 0, 0xFFFFFF, alpha);
+            }
         }
     }
 
