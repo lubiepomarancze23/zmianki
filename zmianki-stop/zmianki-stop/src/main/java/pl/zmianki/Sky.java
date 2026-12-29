@@ -13,10 +13,10 @@ import java.util.Random;
 /** Presety nieba: kolor, pora dnia i ozdoby rysowane na kopule nad światem. */
 final class Sky {
     static final String[] NAMES = {"Brak", "Fioletowa burza", "Czerwona burza", "Niebieska burza",
-            "Galaktyka", "Zorza", "Różowy zachód"};
-    private static final int[] SKY = {0, 0x1A0626, 0x200406, 0x050B22, 0x070514, 0x041018, 0xE8739F};
-    private static final long[] HOUR = {0, 18000, 18000, 18000, 18000, 18000, 12500};
-    private static final int[] GLOW = {0, 0xC040FF, 0xFF3040, 0x40A0FF, 0xB8A0FF, 0x40FFA0, 0xFFC0E0};
+            "Galaktyka", "Zorza", "Różowy zachód", "Nocne niebo"};
+    private static final int[] SKY = {0, 0x1A0626, 0x200406, 0x050B22, 0x070514, 0x041018, 0xE8739F, 0x03061A};
+    private static final long[] HOUR = {0, 18000, 18000, 18000, 18000, 18000, 12500, 18000};
+    private static final int[] GLOW = {0, 0xC040FF, 0xFF3040, 0x40A0FF, 0xB8A0FF, 0x40FFA0, 0xFFC0E0, 0xFFFFFF};
 
     private Sky() {}
 
@@ -55,6 +55,7 @@ final class Sky {
             aurora(out, m, radius, now);
         }
         if (p == 6) stars(out, m, radius, now, rgb, 60);
+        if (p == 7) stars(out, m, radius, now, rgb, 700);
     }
 
     /** Punkt na kopule: kąt dookoła i wysokość nad horyzontem (radiany). */
@@ -64,8 +65,8 @@ final class Sky {
     }
 
     private static void storm(VertexConsumer out, Matrix4f m, double radius, long now, int rgb) {
-        for (int i = 0; i < 9; i++) {
-            long life = 900 + i * 170;
+        for (int i = 0; i < 26; i++) {
+            long life = 900 + i % 9 * 170;
             long shifted = now + i * 431L;
             Random r = new Random(shifted / life * 31 + i);
             float t = (shifted % life) / (float) life;
@@ -74,16 +75,16 @@ final class Sky {
             double around = r.nextDouble() * Math.PI * 2, up = 0.45 + r.nextDouble() * 0.8;
             double dir = r.nextDouble() * Math.PI * 2;
             Vec3d last = dome(radius, around, up);
-            for (int step = 0; step < 14; step++) {
+            for (int step = 0; step < 20; step++) {
                 dir += (r.nextDouble() - 0.5) * 1.6;
-                around += Math.cos(dir) * 0.07;
-                up = Math.max(0.12, Math.min(1.45, up + Math.sin(dir) * 0.07));
+                around += Math.cos(dir) * 0.095;
+                up = Math.max(0.12, Math.min(1.45, up + Math.sin(dir) * 0.095));
                 Vec3d next = dome(radius, around, up);
-                double width = radius * 0.022 * (1 - step / 18.0);
+                double width = radius * 0.045 * (1 - step / 24.0);
                 Glow.line(out, m, last, next, width, width, rgb, alpha);
-                if (step % 5 == 3) { // boczna odnoga
-                    Vec3d branch = dome(radius, around + (r.nextDouble() - 0.5) * 0.25,
-                            up - r.nextDouble() * 0.16);
+                if (step % 3 == 2) { // boczna odnoga
+                    Vec3d branch = dome(radius, around + (r.nextDouble() - 0.5) * 0.45,
+                            Math.max(0.1, up - r.nextDouble() * 0.3));
                     Glow.line(out, m, next, branch, width * 0.6, 0, rgb, alpha);
                 }
                 last = next;
