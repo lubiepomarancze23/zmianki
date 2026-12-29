@@ -64,37 +64,81 @@ final class Sky {
                 .multiply(radius);
     }
 
+    /** Suwak 0.50-1.50 daje od 1/4 do ponad dwukrotności zwykłej ilości. */
+    private static int amount(String id, int normal) {
+        float s = Visuals.scale(id);
+        return Math.round(normal * s * s);
+    }
+
     private static void storm(VertexConsumer out, Matrix4f m, double radius, long now, int rgb) {
-        for (int i = 0; i < 26; i++) {
-            long life = 900 + i % 9 * 170;
-            long shifted = now + i * 431L;
+        double thick = radius * 0.032 * Visuals.scale("skywidth");
+        for (int i = 0; i < amount("skybolts", 20); i++) {
+            long life = 1400 + i % 7 * 230;
+            long shifted = now + i * 577L;
             Random r = new Random(shifted / life * 31 + i);
             float t = (shifted % life) / (float) life;
-            int alpha = (int) (255 * (1 - t));
+            // błysk, krótkie mrugnięcie i powolne gaśnięcie
+            double light = t < 0.06 ? t / 0.06 : t < 0.12 ? 0.45 : Math.pow(1 - (t - 0.12) / 0.88, 1.6);
+            int alpha = (int) (255 * light);
             if (alpha < 8) continue;
-            double around = r.nextDouble() * Math.PI * 2, up = 0.45 + r.nextDouble() * 0.8;
-            double dir = r.nextDouble() * Math.PI * 2;
-            Vec3d last = dome(radius, around, up);
-            for (int step = 0; step < 20; step++) {
-                dir += (r.nextDouble() - 0.5) * 1.6;
-                around += Math.cos(dir) * 0.095;
-                up = Math.max(0.12, Math.min(1.45, up + Math.sin(dir) * 0.095));
-                Vec3d next = dome(radius, around, up);
-                double width = radius * 0.045 * (1 - step / 24.0);
-                Glow.line(out, m, last, next, width, width, rgb, alpha);
-                if (step % 3 == 2) { // boczna odnoga
-                    Vec3d branch = dome(radius, around + (r.nextDouble() - 0.5) * 0.45,
-                            Math.max(0.1, up - r.nextDouble() * 0.3));
-                    Glow.line(out, m, next, branch, width * 0.6, 0, rgb, alpha);
-                }
-                last = next;
+            double around = r.nextDouble() * Math.PI * 2, up = 0.55 + r.nextDouble() * 0.7;
+            double endAround = around + (r.nextDouble() - 0.5) * 1.5;
+            double endUp = Math.max(0.1, up - 0.25 - r.nextDouble() * 0.55);
+            cloud(out, m, radius, around, up, 0.42, rgb, alpha / 5);
+            cloud(out, m, radius, around + 0.18, up - 0.05, 0.22, rgb, alpha / 4);
+            cloud(out, m, radius, around, up, 0.09, rgb, alpha / 2);
+            bolt(out, m, radius, r, around, up, endAround, endUp, thick, rgb, alpha, 2);
+        }
+    }
+
+    /** Piorun łamany metodą dzielenia na pół; cieńszy ku końcowi, z odnogami. */
+    private static void bolt(VertexConsumer out, Matrix4f m, double radius, Random r, double a1, double u1,
+                             double a2, double u2, double width, int rgb, int alpha, int depth) {
+        int parts = depth == 2 ? 32 : depth == 1 ? 16 : 8;
+        double[] a = new double[parts + 1], u = new double[parts + 1];
+        a[0] = a1;
+        u[0] = u1;
+        a[parts] = a2;
+        u[parts] = u2;
+        double jag = Math.hypot(a2 - a1, u2 - u1) * 0.24;
+        for (int step = parts; step > 1; step /= 2) {
+            for (int i = step / 2; i < parts; i += step) {
+                a[i] = (a[i - step / 2] + a[i + step / 2]) / 2 + (r.nextDouble() - 0.5) * jag * 2;
+                u[i] = (u[i - step / 2] + u[i + step / 2]) / 2 + (r.nextDouble() - 0.5) * jag * 2;
             }
+            jag *= 0.52;
+        }
+        for (int i = 0; i < parts; i++) {
+            // cienkie oba końce, żeby piorun nie zaczynał się kanciasto
+            double from = width * (1 - 0.85 * i / parts) * Math.min(1, 0.1 + i / 6.0);
+            double to = width * (1 - 0.85 * (i + 1) / parts) * Math.min(1, 0.1 + (i + 1) / 6.0);
+            Glow.line(out, m, dome(radius, a[i], u[i]), dome(radius, a[i + 1], u[i + 1]), from, to, rgb, alpha);
+            if (depth > 0 && i > 2 && i < parts - 2 && r.nextInt(depth == 2 ? 6 : 7) == 0) {
+                double length = 0.12 + r.nextDouble() * 0.25 * depth;
+                double side = (r.nextDouble() - 0.5) * 2;
+                bolt(out, m, radius, r, a[i], u[i], a[i] + side * length,
+                        Math.max(0.08, u[i] - r.nextDouble() * length), from * 0.55, rgb, alpha * 3 / 4, depth - 1);
+            }
+        }
+    }
+
+    /** Miękka poświata w chmurach wokół początku pioruna. */
+    private static void cloud(VertexConsumer out, Matrix4f m, double radius, double around, double up,
+                              double size, int rgb, int alpha) {
+        Vec3d center = dome(radius * 1.02, around, up);
+        int parts = 20;
+        for (int i = 0; i < parts; i++) {
+            double a = i * Math.PI * 2 / parts, b = (i + 1) * Math.PI * 2 / parts;
+            Glow.vertex(out, m, center, alpha << 24 | rgb);
+            Glow.vertex(out, m, center, alpha << 24 | rgb);
+            Glow.vertex(out, m, dome(radius * 1.02, around + Math.cos(b) * size * 1.6, up + Math.sin(b) * size * 0.7), rgb);
+            Glow.vertex(out, m, dome(radius * 1.02, around + Math.cos(a) * size * 1.6, up + Math.sin(a) * size * 0.7), rgb);
         }
     }
 
     private static void stars(VertexConsumer out, Matrix4f m, double radius, long now, int rgb, int count) {
         Random r = new Random(7);
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < amount("skystars", count); i++) {
             double around = r.nextDouble() * Math.PI * 2, up = 0.1 + r.nextDouble() * 1.4;
             double size = 0.002 + r.nextDouble() * 0.003;
             int alpha = (int) (170 + 80 * Math.sin(now / 400.0 + i));

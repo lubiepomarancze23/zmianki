@@ -52,7 +52,10 @@ public class EffectScreen extends Screen {
             case "sky" -> new Option[]{
                     o("Preset", "preset", 0, Sky.NAMES),
                     o("Kolor nieba", "color", 0, skyColors()),
-                    o("Pora", "time", 0, "Z serwera", "Dzień", "Zachód", "Noc", "Północ")};
+                    o("Pora", "time", 0, "Z serwera", "Dzień", "Zachód", "Noc", "Północ"),
+                    slider("Gęstość piorunów", "bolts"),
+                    slider("Grubość piorunów", "width"),
+                    slider("Ilość gwiazd", "stars")};
             case "hitcolor" -> new Option[]{
                     color(0),
                     o("Moc", "power", 1, "Lekka", "Średnia", "Mocna")};
@@ -158,7 +161,7 @@ public class EffectScreen extends Screen {
         for (Option option : options(id)) {
             if (option.values().length == 0) {
                 // totem na ekranie ma osobny klucz, reszta to "<nazwa>.scale"
-                String key = option.key().equals("screen") ? id + "screen.scale" : id + ".scale";
+                String key = option.key().equals("scale") ? id + ".scale" : id + option.key() + ".scale";
                 int y = (height - PANEL_H) / 2 + 36 + row++ * 27;
                 addDrawableChild(new SpaceUi.Scale(width / 2 - 100, y, 200, option.label(), key));
                 continue;
