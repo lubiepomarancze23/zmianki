@@ -221,7 +221,7 @@ public final class Effects {
     }
 
     private static void spawnFake() {
-        fake = new OtherClientPlayerEntity(world, new GameProfile(UUID.randomUUID(), "FakePlayer"));
+        fake = FakeSkin.create(world);
         fake.setId(nextId--);
         fake.refreshPositionAndAngles(fakeHome.x, fakeHome.y, fakeHome.z, 0, 0);
         fake.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));

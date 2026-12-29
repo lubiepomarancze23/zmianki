@@ -88,6 +88,8 @@ public final class Visuals {
 
     /** Własny kolor nieba albo null, gdy zostaje zwykły. */
     public static Integer skyColor() {
+        Integer preset = Sky.color();
+        if (preset != null) return preset;
         if (!on("sky") || opt("sky.color", 0, COLOR_NAMES.length + 1) == COLOR_NAMES.length) return null;
         return 0xFF000000 | color("sky.color", 0);
     }
@@ -95,7 +97,8 @@ public final class Visuals {
     /** Własna pora dnia albo null, gdy zostaje ta z serwera. */
     public static Long time() {
         int i = opt("sky.time", 0, 5);
-        if (!on("sky") || i == 0) return null;
+        if (!on("sky")) return null;
+        if (i == 0) return Sky.time();
         return new long[]{6000L, 12500L, 14000L, 18000L}[i - 1];
     }
 
@@ -103,6 +106,8 @@ public final class Visuals {
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> hud(ctx));
         Effects.init();
         Extras.init();
+        Sky.init();
+        HitColor.init();
     }
 
     private static void hud(DrawContext ctx) {

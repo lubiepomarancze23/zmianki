@@ -180,7 +180,8 @@ public final class Extras {
             Vec3d at = target.getLerpedPos(delta).subtract(cam);
             float base = (float) at.y, height = target.getHeight();
             double time = now % 100000 / 1000.0;
-            switch (Visuals.opt("esp.style", 0, 3)) {
+            switch (Visuals.opt("esp.style", 0, 4)) {
+                case 3 -> Orbits.render(out, m, at, r, height, time, rgb);
                 case 1 -> { // dwa kręgi
                     flatRing(out, m, at, r, base + 0.05f, rgb);
                     flatRing(out, m, at, r, base + height, rgb);

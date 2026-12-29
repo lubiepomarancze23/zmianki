@@ -50,8 +50,12 @@ public class EffectScreen extends Screen {
                     o("Duch", "ghost", 1, ON_OFF),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
+                    o("Preset", "preset", 0, Sky.NAMES),
                     o("Kolor nieba", "color", 0, skyColors()),
                     o("Pora", "time", 0, "Z serwera", "Dzień", "Zachód", "Noc", "Północ")};
+            case "hitcolor" -> new Option[]{
+                    color(0),
+                    o("Moc", "power", 1, "Lekka", "Średnia", "Mocna")};
             case "weather" -> new Option[]{
                     o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiazdy")};
             case "cross" -> new Option[]{
@@ -78,7 +82,7 @@ public class EffectScreen extends Screen {
                     o("Rozrzut", "spread", 1, "Mały", "Średni", "Duży")};
             case "esp" -> new Option[]{
                     color(4),
-                    o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala"),
+                    o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala", "Świecące orbity"),
                     slider("Rozmiar", "scale")};
             case "totem" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
