@@ -23,6 +23,7 @@ public class ProfileScreen extends Screen {
         Visuals.Settings visuals;
         double min, max;
         boolean enabled;
+        String code; // 10 cyfr, gdy config został już udostępniony
     }
 
     private final Screen parent;
@@ -30,6 +31,10 @@ public class ProfileScreen extends Screen {
     private String status = "";
     private String toDelete;
     private int scroll;
+    private TextFieldWidget codeField;
+    private boolean adding; // tryb „Dodaj config”
+    private boolean busy;   // trwa wysyłanie albo pobieranie
+    private String shownCode;
 
     public ProfileScreen(Screen parent) {
         super(Text.literal("CONFIGI"));
@@ -53,15 +58,25 @@ public class ProfileScreen extends Screen {
         }
     }
 
+    private static Profile read(String config) throws IOException {
+        return new Gson().fromJson(Files.readString(file(config)), Profile.class);
+    }
+
+    private static void write(String config, Profile p) throws IOException {
+        Files.createDirectories(DIR);
+        Files.writeString(file(config), new Gson().toJson(p));
+    }
+
     private void save(String config) {
+        // nowy zapis nie ma kodu: stary kod dalej wskazuje na starą wersję
         Profile p = new Profile();
         p.visuals = Visuals.S;
         p.min = Config.INSTANCE.min;
         p.max = Config.INSTANCE.max;
         p.enabled = Config.INSTANCE.enabled;
+        shownCode = null;
         try {
-            Files.createDirectories(DIR);
-            Files.writeString(file(config), new Gson().toJson(p));
+            write(config, p);
             status = "§aZapisano: " + config;
         } catch (IOException e) {
             status = "§cNie udało się zapisać";
@@ -70,7 +85,7 @@ public class ProfileScreen extends Screen {
 
     private void load(String config) {
         try {
-            Profile p = new Gson().fromJson(Files.readString(file(config)), Profile.class);
+            Profile p = read(config);
             Visuals.S.percent = p.visuals.percent;
             Visuals.S.opt = new java.util.HashMap<>(p.visuals.opt);
             Visuals.S.save();
@@ -97,6 +112,105 @@ public class ProfileScreen extends Screen {
         clearAndInit();
     }
 
+    /** Kliknięcie w config: pokazuje jego kod, a za pierwszym razem go tworzy. */
+    private void share(String config) {
+        shownCode = null;
+        try {
+            Profile p = read(config);
+            if (p.code != null) {
+                showCode(p.code);
+                return;
+            }
+            if (!ConfigShare.ready()) {
+                status = "§cUdostępnianie nie jest skonfigurowane";
+                return;
+            }
+            String json = new Gson().toJson(p);
+            String code = ConfigShare.randomCode();
+            busy = true;
+            status = "§7Tworzę kod...";
+            ConfigShare.upload(code, json).whenComplete((ok, error) -> client.execute(() -> {
+                busy = false;
+                if (error != null) {
+                    status = "§cNie udało się utworzyć kodu";
+                } else {
+                    try {
+                        Profile now = read(config);
+                        // config mógł się w międzyczasie zmienić
+                        if (json.equals(new Gson().toJson(now))) {
+                            now.code = code;
+                            write(config, now);
+                            showCode(code);
+                        } else {
+                            status = "§cConfig się zmienił, kliknij jeszcze raz";
+                        }
+                    } catch (Exception e) {
+                        status = "§cNie udało się zapisać kodu";
+                    }
+                }
+                refresh();
+            }));
+        } catch (Exception e) {
+            status = "§cTen config jest uszkodzony";
+        }
+    }
+
+    private void showCode(String code) {
+        shownCode = code;
+        status = "§fKod: §e§l" + code;
+    }
+
+    /** Pobiera cudzy config po kodzie i dopisuje go do listy. */
+    private void addByCode() {
+        String code = codeField.getText().trim();
+        shownCode = null;
+        if (!code.matches("[0-9]{10}")) {
+            status = "§cKod to dokładnie 10 cyfr";
+        } else if (!ConfigShare.ready()) {
+            status = "§cUdostępnianie nie jest skonfigurowane";
+        } else if (Files.exists(file("Kod " + code))) {
+            status = "§cMasz już ten config";
+        } else {
+            busy = true;
+            status = "§7Pobieram...";
+            ConfigShare.download(code).whenComplete((json, error) -> client.execute(() -> {
+                busy = false;
+                if (error != null) {
+                    status = "§cBrak połączenia z bazą";
+                } else if (json == null) {
+                    status = "§cNie ma takiego kodu";
+                } else {
+                    importProfile(code, json);
+                }
+                refresh();
+            }));
+        }
+        clearAndInit();
+    }
+
+    private void importProfile(String code, String json) {
+        try {
+            // dane są od innego gracza, więc sprawdzamy je przed zapisem
+            Profile p = new Gson().fromJson(json, Profile.class);
+            if (p.visuals.opt == null) p.visuals.opt = new java.util.HashMap<>();
+            p.visuals.opt.values().removeIf(v -> v == null);
+            p.min = Math.max(0, Math.min(100, p.min));
+            p.max = Math.max(p.min, Math.min(100, p.max));
+            p.code = code;
+            write("Kod " + code, p);
+            status = "§aDodano: Kod " + code + " (kliknij Wczytaj)";
+            adding = false;
+            codeField.setText("");
+        } catch (Exception e) {
+            status = "§cTen config jest uszkodzony";
+        }
+    }
+
+    /** Przebudowuje ekran po odpowiedzi z sieci, o ile nadal jest otwarty. */
+    private void refresh() {
+        if (client.currentScreen == this) clearAndInit();
+    }
+
     private int left() {
         return (width - PANEL_W) / 2;
     }
@@ -117,14 +231,31 @@ public class ProfileScreen extends Screen {
         name.setMaxLength(24);
         name.setPlaceholder(Text.literal("§8Nazwa nowego configu"));
         name.setText(typed);
-        addDrawableChild(name);
-        button(x + 206, y, 74, "§aStwórz", this::create);
+        String typedCode = codeField == null ? "" : codeField.getText();
+        codeField = new TextFieldWidget(textRenderer, x, y, 200, 20, Text.literal("Kod"));
+        codeField.setMaxLength(10);
+        codeField.setTextPredicate(t -> t.matches("[0-9]*"));
+        codeField.setPlaceholder(Text.literal("§8Wpisz 10-cyfrowy kod"));
+        codeField.setText(typedCode);
+        if (adding) {
+            addDrawableChild(codeField);
+            button(x + 206, y, 74, "§aDodaj", () -> {
+                if (!busy) addByCode();
+            });
+        } else {
+            addDrawableChild(name);
+            button(x + 206, y, 74, "§aStwórz", this::create);
+        }
 
         List<String> configs = list();
         scroll = Math.max(0, Math.min(scroll, configs.size() - ROWS));
         for (int i = 0; i < ROWS && scroll + i < configs.size(); i++) {
             String config = configs.get(scroll + i);
             int row = y + 30 + i * 24;
+            button(x, row, 108, textRenderer.trimToWidth(config, 100), () -> {
+                if (!busy) share(config);
+                clearAndInit();
+            });
             button(x + 112, row, 58, "Wczytaj", () -> {
                 load(config);
                 clearAndInit();
@@ -148,7 +279,20 @@ public class ProfileScreen extends Screen {
                 clearAndInit();
             });
         }
-        button(left() + 100, top() + PANEL_H - 28, 100, "« Wróć", this::close);
+        int bottom = top() + PANEL_H - 28;
+        button(x, bottom, 90, adding ? "Anuluj" : "§bDodaj config", () -> {
+            adding = !adding;
+            status = "";
+            shownCode = null;
+            clearAndInit();
+        });
+        button(left() + 105, bottom, 90, "« Wróć", this::close);
+        if (shownCode != null) {
+            button(left() + 200, bottom, 90, "Kopiuj kod", () -> {
+                client.keyboard.setClipboard(shownCode);
+                status = "§aSkopiowano: " + shownCode;
+            });
+        }
     }
 
     @Override
@@ -168,11 +312,6 @@ public class ProfileScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
         ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, top() + 14, 0xFFC4B5FD);
-        List<String> configs = list();
-        for (int i = 0; i < ROWS && scroll + i < configs.size(); i++) {
-            ctx.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(configs.get(scroll + i), 106),
-                    left() + 10, top() + 70 + i * 24, 0xFFFFFFFF);
-        }
         ctx.drawCenteredTextWithShadow(textRenderer, status, width / 2, top() + PANEL_H - 42, 0xFFFFFFFF);
     }
 
