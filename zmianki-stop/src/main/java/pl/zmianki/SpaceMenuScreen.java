@@ -33,6 +33,7 @@ public class SpaceMenuScreen extends Screen {
             {"hit", "Hit Sounds", "Dźwięk przy trafieniu"}, {"keys", "Keystrokes", "Klawisze na ekranie"},
             {"trail", "Slady", "Wzory pod nogami"}, {"aura", "Aury", "Kręgi i skrzydła"},
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
+            {"ribbon", "Trails", "Wstęga za plecami"},
             {"sky", "Niebo", "Presety, burza, kolor"}, {"hitcolor", "Hit Color", "Kolor po uderzeniu"},
             {"hearts", "Serca", "Serca nad głowami"}, {"weather", "Pogoda", "Deszcz, snieg i inne"},
             {"fake", "FakePlayer", "Manekin do testów"},
