@@ -21,7 +21,8 @@ final class HitColor {
         int wanted = VANILLA;
         if (Visuals.on("hitcolor")) {
             // im mniejsza alfa, tym mocniejszy kolor
-            int alpha = new int[]{0xB2, 0x80, 0x40}[Visuals.opt("hitcolor.power", 1, 3)];
+            float power = Visuals.scale("hitcolorpower") - 0.5f; // suwak: 0 słabo, 1 mocno
+            int alpha = Math.round(0xC8 - power * (0xC8 - 0x18));
             wanted = alpha << 24 | Visuals.color("hitcolor.color", 0);
         }
         if (wanted == applied) return;

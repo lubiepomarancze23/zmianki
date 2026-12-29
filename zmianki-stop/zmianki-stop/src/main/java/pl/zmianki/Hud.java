@@ -37,7 +37,7 @@ final class Hud {
     }
 
     static void reset() {
-        for (String id : new String[]{"keys", "potions", "watermark", "targethud", "combo", "percent"}) {
+        for (String id : new String[]{"keys", "potions", "watermark", "targethud", "combo", "percent", "hearts"}) {
             Visuals.S.set(id + ".hudx", -1);
             Visuals.S.set(id + ".hudy", -1);
         }

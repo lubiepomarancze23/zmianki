@@ -63,6 +63,45 @@ public final class Extras {
         ctx.getMatrices().scale(s, s, 1);
     }
 
+    private static float guess;
+    private static boolean waiting;
+    private static int heartsX, heartsY;
+
+    /** Obrażenia w sercach (1 serce = 2 punkty życia). */
+    private static void damage(String sign, float points, long now) {
+        NUMBERS.add(new Number(sign + String.format(java.util.Locale.ROOT, "%.1f ❤", points / 2), now,
+                R.nextInt(40) - 20));
+    }
+
+    private static String heartText(LivingEntity e) {
+        int full = (int) Math.ceil(e.getHealth() / 2);
+        int max = Math.max(full, (int) Math.ceil(e.getMaxHealth() / 2));
+        return "§c" + "❤".repeat(Math.min(20, full)) + "§8" + "❤".repeat(Math.max(0, Math.min(20, max) - full))
+                + "§6" + "❤".repeat(Math.min(10, (int) Math.ceil(e.getAbsorptionAmount() / 2)));
+    }
+
+    /** Serca nad głowami, tylko u graczy, których i tak widać. */
+    private static void hearts(WorldRenderContext context, float delta) {
+        if (!Visuals.on("hearts")) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        var matrices = context.matrixStack();
+        Vec3d cam = context.camera().getPos();
+        for (PlayerEntity p : context.world().getPlayers()) {
+            if (p == client.player || !Effects.visible(p)) continue;
+            Vec3d at = p.getLerpedPos(delta).add(0, p.getHeight() + 0.8, 0).subtract(cam);
+            String text = heartText(p);
+            float s = 0.022f * scale("hearts");
+            matrices.push();
+            matrices.translate(at.x, at.y, at.z);
+            matrices.multiply(context.camera().getRotation());
+            matrices.scale(s, -s, s);
+            client.textRenderer.draw(text, -client.textRenderer.getWidth(text) / 2f + heartsX, heartsY, 0xFFFFFFFF,
+                    true, matrices.peek().getPositionMatrix(), context.consumers(),
+                    net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
+            matrices.pop();
+        }
+    }
+
     static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(Extras::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(Extras::render);
@@ -72,16 +111,24 @@ public final class Extras {
         if (!(entity instanceof LivingEntity living) || living.isInvisible()) return;
         if (target != living) {
             target = living;
-            lastHealth = living.getHealth();
+            lastHealth = living.getHealth() + living.getAbsorptionAmount();
             combo = 0;
         }
         hitAt = System.currentTimeMillis();
         comboAt = hitAt;
         combo++;
+        var me = MinecraftClient.getInstance().player;
+        if (me != null) {
+            float charge = me.getAttackCooldownProgress(0.5f);
+            guess = (float) me.getAttributeValue(net.minecraft.entity.attribute.EntityAttributes.ATTACK_DAMAGE)
+                    * (0.2f + charge * charge * 0.8f);
+            if (charge > 0.9f && me.fallDistance > 0 && !me.isOnGround() && !me.isSprinting()) guess *= 1.5f;
+            waiting = true;
+        }
         if (world == null) return;
         double y = living.getY() + living.getHeight() * 0.6;
         if (Visuals.on("particles")) {
-            Bits.burst(Visuals.opt("particles.style", 0, 5), Visuals.color("particles.color", 0),
+            Bits.burst(Visuals.opt("particles.style", 0, Bits.NAMES.length), Visuals.color("particles.color", 0),
                     pick("particles.amount", 1, 8, 18, 35), living.getX(), y, living.getZ(), 2.5, bit("particles"));
         }
         if (Visuals.on("bubbles")) {
@@ -95,7 +142,7 @@ public final class Extras {
     public static void totem(Entity entity) {
         if (!Visuals.on("totem") || world == null) return;
         if (entity instanceof PlayerEntity p && !Effects.visible(p)) return;
-        Bits.burst(Visuals.opt("totem.style", 0, 5), Visuals.color("totem.color", 5),
+        Bits.burst(Visuals.opt("totem.style", 0, Bits.NAMES.length), Visuals.color("totem.color", 5),
                 pick("totem.amount", 1, 40, 80, 160), entity.getX(), entity.getY() + 1, entity.getZ(), 4, 0.1f);
     }
 
@@ -203,6 +250,7 @@ public final class Extras {
                 }
             }
         }
+        hearts(context, delta);
     }
 
     private static void flatRing(VertexConsumer out, Matrix4f m, Vec3d at, float r, float y, int rgb) {
@@ -251,9 +299,14 @@ public final class Extras {
 
         // obrażenia celu
         if (target != null) {
-            float health = target.getHealth();
+            float health = target.getHealth() + target.getAbsorptionAmount();
             if (health < lastHealth - 0.05f && now - hitAt < 800) {
-                NUMBERS.add(new Number(String.format("-%.1f", lastHealth - health), now, R.nextInt(40) - 20));
+                damage("-", lastHealth - health, now);
+                waiting = false;
+            } else if (waiting && now - hitAt > 350) {
+                // serwer nie pokazał zmiany życia (albo to FakePlayer): liczba szacowana z broni
+                damage("~", guess, now);
+                waiting = false;
             }
             lastHealth = health;
             if (target.isRemoved() || now - hitAt > 6000) target = null;
@@ -269,7 +322,7 @@ public final class Extras {
         if (wasOnGround && !ground && me.getVelocity().y > 0) {
             if (Visuals.on("jumpcircle")) RINGS.add(new Ring(me.getX(), me.getY() + 0.02, me.getZ(), now));
             if (Visuals.on("jumpfx")) {
-                Bits.burst(Visuals.opt("jumpfx.style", 0, 5), Visuals.color("jumpfx.color", 1),
+                Bits.burst(Visuals.opt("jumpfx.style", 0, Bits.NAMES.length), Visuals.color("jumpfx.color", 1),
                         pick("jumpfx.amount", 1, 8, 20, 45), me.getX(), me.getY() + 0.15, me.getZ(), 2, bit("jumpfx"));
             }
         }
@@ -279,7 +332,7 @@ public final class Extras {
         // cząsteczki w powietrzu
         if (Visuals.on("ambient")) {
             for (int i = 0; i < pick("ambient.amount", 1, 1, 2, 4); i++) {
-                Bits.drift(Visuals.opt("ambient.style", 0, 5), Visuals.color("ambient.color", 0),
+                Bits.drift(Visuals.opt("ambient.style", 0, Bits.NAMES.length), Visuals.color("ambient.color", 0),
                         me.getX() + (R.nextDouble() - 0.5) * 20, me.getY() + R.nextDouble() * 6,
                         me.getZ() + (R.nextDouble() - 0.5) * 20, -0.15, 0.08f);
             }
@@ -428,6 +481,21 @@ public final class Extras {
         var me = client.player;
         long now = System.currentTimeMillis();
         int cx = w / 2, cy = h / 2;
+
+        // położenie serc: przesunięcie z edytora HUD liczone od miejsca domyślnego
+        if (Visuals.on("hearts")) {
+            float s = scale("hearts");
+            String sample = "§c❤❤❤❤❤❤❤❤❤❤";
+            int bw = (int) (text.getWidth(sample) * s), bh = (int) (9 * s);
+            int[] at = Hud.place("hearts", bw, bh, w, h, cx - bw / 2, cy - 40);
+            heartsX = at[0] - (cx - bw / 2);
+            heartsY = at[1] - (cy - 40);
+            if (Hud.editing) {
+                push(ctx, at[0], at[1], s);
+                ctx.drawTextWithShadow(text, sample, 0, 0, 0xFFFFFFFF);
+                ctx.getMatrices().pop();
+            }
+        }
 
         // czerwone ramki po otrzymaniu ciosu (opcja No Hurt Cam)
         int flash = pick("hurtcam.flash", 0, 0, 2, 5);

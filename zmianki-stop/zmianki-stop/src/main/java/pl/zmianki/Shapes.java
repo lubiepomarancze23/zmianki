@@ -36,6 +36,7 @@ public final class Shapes {
 
     static void clear() {
         STAMPS.clear();
+        FINISHERS.clear();
         LAST.clear();
     }
 
@@ -66,6 +67,8 @@ public final class Shapes {
 
         STAMPS.removeIf(s -> now - s.born() > LIFE[Visuals.opt("trail.life", 1, 3)]);
         if (Visuals.on("trail")) trails(now);
+
+        finishers(now);
 
         if (!Visuals.on("aura")) return;
         double time = now % 1_000_000 / 1000.0;
@@ -159,23 +162,213 @@ public final class Shapes {
         Vec3d forward = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3d right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
         Vec3d root = o.add(0, 1.25, 0).add(forward.multiply(-0.22));
-        double flap = 0.35 + Math.sin(t * 2.5) * 0.25;
+        int style = Visuals.opt("aura.wing", 0, 5);
+        double flap = 0.35 + Math.sin(t * (style == 2 ? 5 : 2.5)) * 0.25;
+        int rgb = main & 0xFFFFFF;
         for (int side = -1; side <= 1; side += 2) {
             Vec3d out = right.multiply(side * Math.cos(flap)).add(forward.multiply(-Math.sin(flap)));
-            Vec3d bone = root;
-            for (int i = 1; i <= 9; i++) {
-                double f = i / 9.0;
-                Vec3d next = root.add(out.multiply(f * r * 1.3)).add(0, Math.sin(f * 2.4) * r * 0.55, 0);
-                line(bone, next, 0.035 * (1.2 - f), main);
-                // pióro w dół od każdego odcinka skrzydła
-                double length = r * (0.35 + 0.6 * f);
-                Vec3d tip = next.add(out.multiply(length * 0.35)).add(0, -length, 0);
-                Vec3d mid = next.add(tip).multiply(0.5);
-                line(next, mid, 0.04, soft);
-                line(mid, tip, 0.018, main);
-                bone = next;
+            Wing w = new Wing(root.add(out.multiply(0.08)), out, r);
+            switch (style) {
+                case 1 -> demon(w, rgb, main);
+                case 2 -> moth(w, rgb, main);
+                case 3 -> crystal(w, rgb, main, t);
+                case 4 -> fire(w, rgb, t);
+                default -> angel(w, rgb, t);
             }
         }
+    }
+
+    /** Płaszczyzna skrzydła: u od pleców na zewnątrz, v w górę. */
+    private record Wing(Vec3d root, Vec3d out, double r) {
+        Vec3d at(double u, double v) {
+            return root.add(out.multiply(u * r)).add(0, v * r, 0);
+        }
+    }
+
+    /** Trzy warstwy piór: długie lotki, średnie i krótkie pokrywy. */
+    private static void angel(Wing w, int rgb, double t) {
+        double[][] layers = {{1.05, 70}, {0.68, 100}, {0.36, 150}};
+        for (double[] layer : layers) {
+            for (int i = 0; i < 13; i++) {
+                double f = i / 12.0;
+                double u = f * 1.25, v = Math.sin(f * 2.3) * 0.55;
+                double length = layer[0] * (0.4 + 0.6 * f) + Math.sin(t * 2.5 - i * 0.4) * 0.02;
+                double angle = -1.55 + f * 1.15;
+                feather(w, u, v, angle, length, 0.085, (int) layer[1] << 24 | rgb, rgb);
+            }
+        }
+        for (int i = 0; i < 12; i++) {
+            double f = i / 12.0, g = (i + 1) / 12.0;
+            line(w.at(f * 1.25, Math.sin(f * 2.3) * 0.55), w.at(g * 1.25, Math.sin(g * 2.3) * 0.55),
+                    0.03 * (1.1 - f), 0xE0000000 | rgb);
+        }
+    }
+
+    private static void feather(Wing w, double u, double v, double angle, double length, double width,
+                                int base, int tip) {
+        double dx = Math.cos(angle), dy = Math.sin(angle);
+        Vec3d a = w.at(u, v);
+        Vec3d left = w.at(u + dx * length * 0.6 - dy * width, v + dy * length * 0.6 + dx * width);
+        Vec3d end = w.at(u + dx * length, v + dy * length);
+        Vec3d right = w.at(u + dx * length * 0.6 + dy * width, v + dy * length * 0.6 - dx * width);
+        fill(a, left, end, right, base, base, 0x20000000 | tip, base);
+        line(a, end, 0.006, 0xC0000000 | rgbOf(base));
+    }
+
+    private static int rgbOf(int argb) {
+        return argb & 0xFFFFFF;
+    }
+
+    /** Kości i błona z wcięciami między palcami. */
+    private static void demon(Wing w, int rgb, int main) {
+        double[] wrist = {0.6, 0.65};
+        double[][] tips = {{1.55, 0.6}, {1.35, -0.05}, {0.95, -0.45}, {0.45, -0.6}, {0.05, -0.25}};
+        for (int i = 0; i < tips.length - 1; i++) {
+            double[] a = tips[i], b = tips[i + 1];
+            double[] mid = {(a[0] + b[0]) / 2 * 0.82 + wrist[0] * 0.18, (a[1] + b[1]) / 2 * 0.82 + wrist[1] * 0.18};
+            Vec3d hub = w.at(wrist[0], wrist[1]), notch = w.at(mid[0], mid[1]);
+            fill(hub, w.at(a[0], a[1]), notch, w.at(b[0], b[1]),
+                    0x90000000 | rgb, 0x50000000 | rgb, 0x38000000 | rgb, 0x50000000 | rgb);
+            line(w.at(a[0], a[1]), notch, 0.009, 0xC0000000 | rgb);
+            line(notch, w.at(b[0], b[1]), 0.009, 0xC0000000 | rgb);
+        }
+        fill(w.at(0, 0), w.at(wrist[0], wrist[1]), w.at(0.05, -0.25), w.at(0, -0.1),
+                0x70000000 | rgb, 0x90000000 | rgb, 0x40000000 | rgb, 0x40000000 | rgb);
+        line(w.at(0, 0), w.at(wrist[0], wrist[1]), 0.045, main);
+        for (int i = 0; i < 4; i++) line(w.at(wrist[0], wrist[1]), w.at(tips[i][0], tips[i][1]), 0.022, main);
+        line(w.at(wrist[0], wrist[1]), w.at(0.72, 0.95), 0.02, main); // pazur
+    }
+
+    /** Skrzydła motyla: górny i dolny płat z żyłkami i oczkami. */
+    private static void moth(Wing w, int rgb, int main) {
+        double[][][] lobes = {
+                {{0.25, 0.65}, {0.8, 1.0}, {1.3, 0.9}, {1.25, 0.45}, {0.9, 0.12}, {0.45, 0.02}},
+                {{0.6, -0.1}, {0.95, -0.35}, {0.85, -0.75}, {0.55, -0.85}, {0.3, -0.6}, {0.12, -0.25}}};
+        for (double[][] lobe : lobes) {
+            Vec3d last = w.at(0, 0);
+            for (double[] p : lobe) {
+                Vec3d next = w.at(p[0], p[1]);
+                fill(w.at(0, 0), last, next, w.at(0, 0),
+                        0xB0000000 | rgb, 0x40000000 | rgb, 0x40000000 | rgb, 0xB0000000 | rgb);
+                line(last, next, 0.018, main);
+                line(w.at(0, 0), w.at(p[0] * 0.75, p[1] * 0.75), 0.005, main);
+                last = next;
+            }
+            line(last, w.at(0, 0), 0.018, main);
+        }
+        star(w.at(0.95, 0.65), 0.09 * w.r(), 0xE0FFFFFF);
+        star(w.at(0.6, -0.5), 0.06 * w.r(), 0xE0FFFFFF);
+    }
+
+    /** Unoszące się kryształy ułożone w wachlarz. */
+    private static void crystal(Wing w, int rgb, int main, double t) {
+        for (int i = 0; i < 7; i++) {
+            double angle = 1.0 - i * 0.33;
+            double float_ = Math.sin(t * 2 + i) * 0.04;
+            double u = Math.cos(angle) * 0.45 + 0.05, v = Math.sin(angle) * 0.45 + float_;
+            double length = 0.95 - i * 0.08;
+            feather(w, u, v, angle, length, 0.1, 0xA0000000 | rgb, 0xFFFFFF);
+            Vec3d end = w.at(u + Math.cos(angle) * length, v + Math.sin(angle) * length);
+            star(end, 0.035 * w.r(), main);
+        }
+    }
+
+    /** Płomienie, które falują. */
+    private static void fire(Wing w, int rgb, double t) {
+        for (int i = 0; i < 9; i++) {
+            double f = i / 8.0;
+            Vec3d last = w.at(f * 0.3, 0);
+            for (int k = 1; k <= 10; k++) {
+                double p = k / 10.0;
+                double u = f * 0.3 + p * (0.6 + f * 0.8);
+                double v = Math.sin(p * 2.6) * (0.75 - f * 1.3) + p * p * 0.25
+                        + Math.sin(t * 7 - k * 0.8 + i) * 0.06 * p;
+                Vec3d next = w.at(u, v);
+                line(last, next, 0.07 * (1 - p) + 0.004, (int) (170 * (1 - p * 0.6)) << 24 | rgb);
+                if (k < 8) line(last, next, 0.014 * (1 - p), 0xD0FFF0C0);
+                last = next;
+            }
+        }
+    }
+
+    // ---------- efekty po zabiciu ----------
+
+    private record Finisher(int kind, Vec3d pos, int rgb, long born) {}
+
+    private static final java.util.List<Finisher> FINISHERS = new java.util.ArrayList<>();
+
+    /** 0 plusk, 1 wir, 2 nova, 3 słup światła, 4 spirala serc. */
+    static void finisher(int kind, Vec3d pos, int rgb) {
+        FINISHERS.add(new Finisher(kind, pos, rgb, System.currentTimeMillis()));
+    }
+
+    private static void finishers(long now) {
+        FINISHERS.removeIf(f -> now - f.born() > 2000);
+        for (Finisher f : FINISHERS) {
+            double t = (now - f.born()) / 2000.0, fade = 1 - t;
+            int color = (int) (230 * fade) << 24 | f.rgb();
+            Vec3d o = f.pos().add(0, 0.05, 0);
+            switch (f.kind()) {
+                case 0 -> { // fale i słupy wody
+                    for (int i = 0; i < 4; i++) {
+                        double p = t * 2 - i * 0.2;
+                        if (p > 0 && p < 1) ring(o, p * 3, 0.07 * (1 - p), (int) (230 * (1 - p)) << 24 | f.rgb());
+                    }
+                    double rise = Math.sin(Math.min(1, t * 1.8) * Math.PI);
+                    for (int i = 0; i < 14; i++) {
+                        double a = i * TAU / 14;
+                        line(around(o, a, 0.3, 0), around(o, a, 0.5 + t, rise * (1 + i % 3 * 0.4)),
+                                0.07 * fade, color);
+                    }
+                }
+                case 1 -> { // wir
+                    for (int s = 0; s < 4; s++) {
+                        Vec3d last = null;
+                        for (int i = 0; i <= 30; i++) {
+                            double p = i / 30.0;
+                            Vec3d next = around(o, s * TAU / 4 + p * 7 + t * 12, 0.2 + p * 1.2 * fade,
+                                    p * 3 * Math.min(1, t * 3));
+                            if (last != null) line(last, next, 0.04 * fade, color);
+                            last = next;
+                        }
+                    }
+                }
+                case 2 -> { // nova: promienie i pierścienie
+                    double size = 3.5 * (1 - fade * fade);
+                    Vec3d c = o.add(0, 1, 0);
+                    for (int i = 0; i < 32; i++) {
+                        double y = 1 - 2 * (i + 0.5) / 32, w = Math.sqrt(1 - y * y), a = i * 2.4;
+                        Vec3d d = new Vec3d(Math.cos(a) * w, y, Math.sin(a) * w);
+                        line(c.add(d.multiply(size * 0.55)), c.add(d.multiply(size)), 0.04 * fade, color);
+                    }
+                    ring(c, size, 0.05 * fade, color);
+                }
+                case 3 -> { // słup światła
+                    line(o, o.add(0, 12, 0), 0.6 * fade, (int) (90 * fade) << 24 | f.rgb());
+                    line(o, o.add(0, 12, 0), 0.22 * fade, color);
+                    line(o, o.add(0, 12, 0), 0.06 * fade, (int) (230 * fade) << 24 | 0xFFFFFF);
+                    for (int i = 0; i < 3; i++) ring(o.add(0, (t * 3 + i * 0.8) % 3, 0), 0.9, 0.04, color);
+                }
+                default -> { // spirala serc
+                    for (int i = 0; i < 16; i++) {
+                        Vec3d c = around(o, i * 0.8 + t * 5, 0.5 + t * 0.6, i * 0.14 + t * 2);
+                        heart(c, 0.16 * fade + 0.04, i * 0.8, color);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Wypełniony czworokąt widoczny z obu stron. */
+    private static void fill(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int ca, int cb, int cc, int cd) {
+        vertex(a, ca);
+        vertex(b, cb);
+        vertex(c, cc);
+        vertex(d, cd);
+        vertex(d, cd);
+        vertex(c, cc);
+        vertex(b, cb);
+        vertex(a, ca);
     }
 
     // ---------- ślady ----------

@@ -58,6 +58,8 @@ public final class Effects {
         AttackEntityCallback.EVENT.register((player, w, hand, entity, hit) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (player != client.player) return ActionResult.PASS;
+            if (entity instanceof SkinGhost) return ActionResult.FAIL;
+            lastHit = System.currentTimeMillis();
             if (fake != null && entity == fake) {
                 hitSound(client);
                 Extras.attack(entity);
@@ -75,6 +77,16 @@ public final class Effects {
                 fake != null && entity == fake ? ActionResult.FAIL : ActionResult.PASS);
     }
 
+    private static long lastHit;
+
+    /** Czy wyciszyć zwykły dźwięk ciosu z gry (używane przez mixin). */
+    public static boolean muted(Identifier id) {
+        if (!Visuals.on("hit") || Visuals.opt("hit.original", 0, 2) != 1) return false;
+        String path = id.getPath();
+        return path.startsWith("entity.player.attack.")
+                || path.startsWith("entity.player.hurt") && System.currentTimeMillis() - lastHit < 600;
+    }
+
     static void sound(MinecraftClient client, String id, float pitch, float volume) {
         client.getSoundManager().play(PositionedSoundInstance.master(
                 SoundEvent.of(Identifier.ofVanilla(id)), pitch, volume));
@@ -89,11 +101,17 @@ public final class Effects {
     static void hitSound(MinecraftClient client) {
         if (!Visuals.on("hit")) return;
         float volume = new float[]{0.3f, 0.6f, 1f}[Visuals.opt("hit.volume", 1, 3)];
-        int i = Visuals.opt("hit.sound", 0, HIT_SOUNDS.length + 1);
-        if (i == HIT_SOUNDS.length) i = R.nextInt(HIT_SOUNDS.length); // losowy
+        int all = HIT_SOUNDS.length + 7; // 7 własnych dźwięków po tych z gry
+        int i = Visuals.opt("hit.sound", 0, all + 1);
+        if (i == all) i = R.nextInt(all); // losowy
         float pitch = Visuals.opt("hit.pitch", 0, 2) == 1 ? 0.7f + R.nextFloat() * 0.8f : 1f;
         if (i == 2) { // prawdziwy dzwonek; słucha też głównej głośności gry
             bell(client, pitch);
+            return;
+        }
+        if (i >= HIT_SOUNDS.length) {
+            float master = client.options.getSoundVolume(SoundCategory.MASTER);
+            Dzwonek.play(Dzwonek.synth(i - HIT_SOUNDS.length, volume * master), pitch);
             return;
         }
         sound(client, HIT_SOUNDS[i], pitch, volume);
@@ -105,12 +123,14 @@ public final class Effects {
             fake = null;
             weatherForced = false;
             Shapes.clear();
+            SkinGhost.clear();
             HIT.clear();
         }
         if (world == null || client.player == null || client.isPaused()) return;
         ticks++;
 
         tickFake(client);
+        SkinGhost.tickAll(world);
         tickKills(client);
         tickWeather(client);
 
@@ -122,7 +142,7 @@ public final class Effects {
     /** Tylko gracze, których i tak widzę: nic nie zdradza tych za ścianą ani skradających się. */
     static boolean visible(PlayerEntity p) {
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
-        if (me == null || p.isInvisible()) return false;
+        if (me == null || p.isInvisible() || p instanceof SkinGhost) return false;
         return p == me || (!p.isSneaking() && me.squaredDistanceTo(p) <= 32 * 32 && me.canSee(p));
     }
 
@@ -158,9 +178,17 @@ public final class Effects {
     private static void kill(MinecraftClient client, PlayerEntity target) {
         Vec3d pos = target.getPos();
         if (!Visuals.on("kill")) return;
-        if (Visuals.opt("kill.ghost", 1, 2) == 1) Duch.spawn(pos);
+        int ghost = Visuals.opt("kill.ghost", 2, 3);
+        if (ghost == 1) Duch.spawn(pos);
+        if (ghost == 2 && target instanceof net.minecraft.client.network.AbstractClientPlayerEntity skin) {
+            SkinGhost.spawn(world, skin, nextId--);
+        }
+        int special = Visuals.opt("kill.special", 0, 6);
+        for (int kind = 1; kind <= 4; kind++) {
+            if (special == kind || special == 5) Shapes.finisher(kind, pos, Visuals.color("kill.color", 4));
+        }
         if (Visuals.opt("kill.burst", killDefault(0), 2) == 1) {
-            Bits.burst(Visuals.opt("kill.shape", 0, 5), Visuals.color("kill.color", 4), 90,
+            Bits.burst(Visuals.opt("kill.shape", 0, Bits.NAMES.length), Visuals.color("kill.color", 4), 90,
                     pos.x, pos.y + 1, pos.z, 4, 0.11f);
             sound(client, "block.glass.break", 0.8f, 1f);
         }
@@ -172,10 +200,8 @@ public final class Effects {
             world.addEntity(bolt);
         }
         if (Visuals.opt("kill.splash", killDefault(2), 2) == 1) {
-            for (int i = 0; i < 200; i++) {
-                world.addParticle(ParticleTypes.SPLASH, pos.x + (R.nextDouble() - 0.5) * 1.5,
-                        pos.y + R.nextDouble(), pos.z + (R.nextDouble() - 0.5) * 1.5, 0, 0.2, 0);
-            }
+            Shapes.finisher(0, pos, 0x38BDF8);
+            Bits.burst(3, 0x7DD3FC, 110, pos.x, pos.y + 0.3, pos.z, 4.5, 0.07f);
             sound(client, "entity.generic.splash", 1f, 1f);
         }
     }

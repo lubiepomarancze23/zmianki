@@ -6,7 +6,7 @@ import net.minecraft.text.Text;
 
 /** Ustawienia jednego efektu (otwierane prawym przyciskiem). */
 public class EffectScreen extends Screen {
-    private static final int PANEL_W = 240, PANEL_H = 230;
+    private static final int PANEL_W = 240, PANEL_H = 258;
     private static final String[] WHO = {"Wszyscy", "Tylko ja", "Tylko inni"};
 
     private static final String[] ON_OFF = {"Wyłączone", "Włączone"};
@@ -31,23 +31,24 @@ public class EffectScreen extends Screen {
             case "percent" -> new Option[]{slider("Rozmiar", "scale"), color(5)};
             case "hit" -> new Option[]{
                     o("Dźwięk", "sound", 0, "Expa", "Pling", "Dzwonek", "Strzała", "Kowadło", "Kotek",
-                            "Jajko", "Kryształ", "Szkło", "Losowy"),
+                            "Jajko", "Kryształ", "Szkło", "Skeet", "Pop", "Bąbelek", "Moneta", "Laser", "Bonk",
+                            "Dzyń", "Losowy"),
                     o("Głosnosć", "volume", 1, "Cicho", "Srednio", "Głosno"),
                     o("Ton", "pitch", 0, "Stały", "Losowy"),
-                    slider("Ton dzwonka", "scale")};
+                    slider("Ton dzwonka", "scale"),
+                    o("Zwykły dźwięk", "original", 0, ON_OFF[1], ON_OFF[0])};
             case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale")};
             case "trail" -> new Option[]{
                     o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
                     color(0), o("Gęstosć", "amount", 1, "Mała", "Srednia", "Duża"),
                     o("Długosć", "life", 1, "Krótka", "Srednia", "Długa"), o("Kto", "who", 0, WHO)};
-            case "aura" -> new Option[]{
-                    o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"),
-                    color(1), slider("Rozmiar", "scale"), o("Kto", "who", 0, WHO)};
+            case "aura" -> aura();
             case "kill" -> new Option[]{
                     o("Rozsypanie", "burst", Effects.killDefault(0), ON_OFF),
                     o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
                     o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
-                    o("Duch", "ghost", 1, ON_OFF),
+                    o("Duch", "ghost", 2, "Wyłączony", "Biały duch", "Postać gracza"),
+                    o("Specjalny", "special", 0, "Brak", "Wir", "Nova", "Słup światła", "Spirala serc", "Wszystkie"),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
                     o("Preset", "preset", 0, Sky.NAMES),
@@ -58,7 +59,8 @@ public class EffectScreen extends Screen {
                     slider("Ilość gwiazd", "stars")};
             case "hitcolor" -> new Option[]{
                     color(0),
-                    o("Moc", "power", 1, "Lekka", "Średnia", "Mocna")};
+                    slider("Moc", "power")};
+            case "hearts" -> new Option[]{slider("Rozmiar", "scale")};
             case "weather" -> new Option[]{
                     o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiazdy")};
             case "cross" -> new Option[]{
@@ -138,6 +140,19 @@ public class EffectScreen extends Screen {
         };
     }
 
+    /** Wybór skrzydeł pojawia się tylko przy wzorze "Skrzydła". */
+    private static Option[] aura() {
+        java.util.List<Option> list = new java.util.ArrayList<>();
+        list.add(o("Wzór", "style", 0, "Magiczny krąg", "Skrzydła", "Aureola", "Helisa", "Atom", "Korona"));
+        if (Visuals.opt("aura.style", 0, 6) == 1) {
+            list.add(o("Skrzydła", "wing", 0, "Anielskie", "Demoniczne", "Motyle", "Kryształowe", "Ogniste"));
+        }
+        list.add(color(1));
+        list.add(slider("Rozmiar", "scale"));
+        list.add(o("Kto", "who", 0, WHO));
+        return list.toArray(new Option[0]);
+    }
+
     /** Kolory z listy i na końcu opcja bez zmiany koloru. */
     private static String[] skyColors() {
         String[] all = java.util.Arrays.copyOf(Visuals.COLOR_NAMES, Visuals.COLOR_NAMES.length + 1);
@@ -179,7 +194,7 @@ public class EffectScreen extends Screen {
                 clearAndInit();
             });
         }
-        if (java.util.List.of("keys", "potions", "watermark", "targethud", "combo", "percent").contains(id)) {
+        if (java.util.List.of("keys", "potions", "watermark", "targethud", "combo", "percent", "hearts").contains(id)) {
             button(Text.literal("Przesuń na ekranie"), () -> client.setScreen(new HudEditScreen(this)));
         }
         button(Text.literal("« Wróć"), this::close);
