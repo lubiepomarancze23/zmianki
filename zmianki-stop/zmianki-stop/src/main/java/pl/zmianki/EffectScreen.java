@@ -39,7 +39,7 @@ public class EffectScreen extends Screen {
                     o("Zwykły dźwięk", "original", 0, ON_OFF[1], ON_OFF[0])};
             case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale")};
             case "trail" -> new Option[]{
-                    o("Wzór", "style", 0, "Wstęga", "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
+                    o("Wzór", "pattern", 0, "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
                     color(0), o("Gęstosć", "amount", 1, "Mała", "Srednia", "Duża"),
                     o("Długosć", "life", 1, "Krótka", "Srednia", "Długa"), o("Kto", "who", 0, WHO)};
             case "aura" -> aura();
@@ -47,7 +47,7 @@ public class EffectScreen extends Screen {
                     o("Rozsypanie", "burst", Effects.killDefault(0), ON_OFF),
                     o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
                     o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
-                    o("Duch", "ghost", 2, "Wyłączony", "Biały duch", "Postać gracza"),
+                    o("Duch", "ghost", 2, "Wyłączony", "Biały duch", "Postać gracza", "Anioł do nieba"),
                     o("Specjalny", "special", 0, "Brak", "Wir", "Nova", "Słup światła", "Spirala serc", "Wszystkie"),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
@@ -60,7 +60,7 @@ public class EffectScreen extends Screen {
             case "hitcolor" -> new Option[]{
                     color(0),
                     slider("Moc", "power")};
-            case "hearts" -> new Option[]{slider("Rozmiar", "scale")};
+            case "hearts" -> new Option[]{color(4), slider("Rozmiar", "scale")};
             case "weather" -> new Option[]{
                     o("Pogoda", "type", 0, "Czysto", "Deszcz", "Burza", "Snieg", "Płatki wisni", "Gwiazdy")};
             case "cross" -> new Option[]{
@@ -93,7 +93,14 @@ public class EffectScreen extends Screen {
                     o("Kształt", "style", 0, Bits.NAMES),
                     color(5),
                     o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
-                    slider("Totem na ekranie", "screen")};
+                    slider("Totem na ekranie", "screen"),
+                    o("Wejście", "enter", 0, "Zwykłe", "Od dołu", "Od góry", "Z boku", "Zoom", "Wyskok"),
+                    o("Prędkość wejścia", "speed", 1, "Wolno", "Normalnie", "Szybko", "Błyskawicznie")};
+            case "ribbon" -> new Option[]{
+                    color(1),
+                    o("Przezroczystość", "alpha", 1, "Mocna", "Średnia", "Słaba"),
+                    o("Szerokość", "width", 1, "Cienka", "Średnia", "Szeroka"),
+                    o("Długość", "life", 1, "Krótka", "Średnia", "Długa"), o("Kto", "who", 0, WHO)};
             case "targethud" -> new Option[]{
                     color(0),
                     slider("Rozmiar", "scale")};

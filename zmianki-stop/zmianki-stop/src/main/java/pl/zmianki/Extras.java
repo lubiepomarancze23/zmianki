@@ -73,11 +73,16 @@ public final class Extras {
                 R.nextInt(40) - 20));
     }
 
-    private static String heartText(LivingEntity e) {
+    private static net.minecraft.text.Text heartText(LivingEntity e) {
         int full = (int) Math.ceil(e.getHealth() / 2);
         int max = Math.max(full, (int) Math.ceil(e.getMaxHealth() / 2));
-        return "§c" + "❤".repeat(Math.min(20, full)) + "§8" + "❤".repeat(Math.max(0, Math.min(20, max) - full))
-                + "§6" + "❤".repeat(Math.min(10, (int) Math.ceil(e.getAbsorptionAmount() / 2)));
+        return hearts(Math.min(20, full), Visuals.color("hearts.color", 4))
+                .append(hearts(Math.max(0, Math.min(20, max) - full), 0x555555))
+                .append(hearts(Math.min(10, (int) Math.ceil(e.getAbsorptionAmount() / 2)), 0xFFAA00));
+    }
+
+    private static net.minecraft.text.MutableText hearts(int count, int rgb) {
+        return net.minecraft.text.Text.literal("❤".repeat(count)).withColor(rgb);
     }
 
     /** Serca nad głowami, tylko u graczy, których i tak widać. */
@@ -89,7 +94,7 @@ public final class Extras {
         for (PlayerEntity p : context.world().getPlayers()) {
             if (p == client.player || !Effects.visible(p)) continue;
             Vec3d at = p.getLerpedPos(delta).add(0, p.getHeight() + 0.8, 0).subtract(cam);
-            String text = heartText(p);
+            net.minecraft.text.Text text = heartText(p);
             float s = 0.022f * scale("hearts");
             matrices.push();
             matrices.translate(at.x, at.y, at.z);
@@ -140,6 +145,7 @@ public final class Extras {
 
     /** Wywoływane przez mixin, gdy komuś pęknie totem. */
     public static void totem(Entity entity) {
+        if (entity == MinecraftClient.getInstance().player) poppedAt = System.currentTimeMillis();
         if (!Visuals.on("totem") || world == null) return;
         if (entity instanceof PlayerEntity p && !Effects.visible(p)) return;
         Bits.burst(Visuals.opt("totem.style", 0, Bits.NAMES.length), Visuals.color("totem.color", 5),
@@ -150,10 +156,38 @@ public final class Extras {
         return 0.09f * Visuals.scale(id);
     }
 
+    private static long poppedAt;
+
+    /** Postęp wejścia totemu od 0 do 1. */
+    private static float entry() {
+        int ms = new int[]{1200, 700, 350, 150}[Visuals.opt("totem.speed", 1, 4)];
+        float t = Math.min(1f, (System.currentTimeMillis() - poppedAt) / (float) ms);
+        return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
+    private static int enterStyle() {
+        return Visuals.on("totem") ? Visuals.opt("totem.enter", 0, 6) : 0;
+    }
+
+    public static float totemX() {
+        return enterStyle() == 3 ? -(1 - entry()) * MinecraftClient.getInstance().getWindow().getScaledWidth() * 0.7f : 0;
+    }
+
+    public static float totemY() {
+        int style = enterStyle();
+        if (style != 1 && style != 2) return 0;
+        float away = (1 - entry()) * MinecraftClient.getInstance().getWindow().getScaledHeight() * 0.8f;
+        return style == 1 ? away : -away;
+    }
+
     /** Mnożnik animacji totemu na ekranie; 1 to zwykła wielkość. */
     public static float totemScale() {
         if (!Visuals.on("totem")) return 1f;
-        return Visuals.scale("totemscreen");
+        float size = Visuals.scale("totemscreen");
+        int style = enterStyle();
+        if (style == 4) size *= entry();
+        if (style == 5) size *= entry() + (float) Math.sin(entry() * Math.PI) * 0.6f;
+        return size;
     }
 
     public static boolean noHurtCam() {
@@ -362,9 +396,9 @@ public final class Extras {
         int left = player ? 36 : 8;
 
         push(ctx, x, y, s);
-        SpaceUi.box(ctx, 0, 0, 128, height, 8, 0x804A4770, 0x900E0D18);
-        ctx.drawTextWithShadow(text, entity.getName().getString(), left, 7, 0xFFFFFFFF);
-        ctx.drawTextWithShadow(text, String.format("%.1f HP", entity.getHealth()), left, 17, 0xFFB9B7D6);
+        SpaceUi.round(ctx, 0, 0, 128, height, 10, 0x99101018);
+        ctx.drawText(text, entity.getName().getString(), left, 7, 0xFFFFFFFF, false);
+        ctx.drawText(text, String.format("%.1f HP", entity.getHealth()), left, 17, 0xFFB9B7D6, false);
         SpaceUi.round(ctx, left, 28, 122 - left, 5, 2, 0xA026243F);
         SpaceUi.round(ctx, left, 28, Math.max(4, (int) ((122 - left) * part)), 5, 2,
                 0xFF000000 | Visuals.color("targethud.color", 0));
@@ -468,10 +502,10 @@ public final class Extras {
         for (int i = 0; i < list.size(); i++) {
             Potion p = list.get(i);
             int y = i * 24;
-            SpaceUi.round(ctx, 0, y, width, 22, 6, 0x9015141F);
+            SpaceUi.round(ctx, 0, y, width, 22, 10, 0x99101018);
             ctx.drawItem(p.icon(), 4, y + 3);
-            ctx.drawTextWithShadow(text, p.name(), 24, y + 3, 0xFF000000 | Visuals.color("potions.color", 6));
-            ctx.drawTextWithShadow(text, p.time(), 24, y + 12, 0xFFCFCFE8);
+            ctx.drawText(text, p.name(), 24, y + 3, 0xFF000000 | Visuals.color("potions.color", 6), false);
+            ctx.drawText(text, p.time(), 24, y + 12, 0xFFCFCFE8, false);
         }
         ctx.getMatrices().pop();
     }
@@ -485,14 +519,14 @@ public final class Extras {
         // położenie serc: przesunięcie z edytora HUD liczone od miejsca domyślnego
         if (Visuals.on("hearts")) {
             float s = scale("hearts");
-            String sample = "§c❤❤❤❤❤❤❤❤❤❤";
+            String sample = "❤❤❤❤❤❤❤❤❤❤";
             int bw = (int) (text.getWidth(sample) * s), bh = (int) (9 * s);
             int[] at = Hud.place("hearts", bw, bh, w, h, cx - bw / 2, cy - 40);
             heartsX = at[0] - (cx - bw / 2);
             heartsY = at[1] - (cy - 40);
             if (Hud.editing) {
                 push(ctx, at[0], at[1], s);
-                ctx.drawTextWithShadow(text, sample, 0, 0, 0xFFFFFFFF);
+                ctx.drawTextWithShadow(text, sample, 0, 0, 0xFF000000 | Visuals.color("hearts.color", 4));
                 ctx.getMatrices().pop();
             }
         }
@@ -551,8 +585,8 @@ public final class Extras {
             int bw = (int) (text.getWidth(label) * s), bh = (int) (9 * s);
             int[] at = Hud.place("combo", bw, bh, w, h, cx - bw / 2, h - 70);
             push(ctx, at[0], at[1], s);
-            ctx.drawTextWithShadow(text, label, 0, 0,
-                    0xFF000000 | Visuals.color("combo.color", 5));
+            SpaceUi.round(ctx, -6, -4, text.getWidth(label) + 12, 16, 8, 0x99101018);
+            ctx.drawText(text, label, 0, 0, 0xFF000000 | Visuals.color("combo.color", 5), false);
             ctx.getMatrices().pop();
         }
         LivingEntity shown = Hud.editing ? me : target;
@@ -568,8 +602,8 @@ public final class Extras {
             int bw = text.getWidth(s) + 10;
             int[] at = Hud.place("watermark", (int) (bw * size), (int) (13 * size), w, h, cx - bw / 2, 3);
             push(ctx, at[0], at[1], size);
-            ctx.fill(0, 0, bw, 13, 0xC015141F);
-            ctx.drawTextWithShadow(text, s, 5, 3, 0xFF000000 | Visuals.color("watermark.color", 0));
+            SpaceUi.round(ctx, 0, 0, bw, 13, 6, 0x99101018);
+            ctx.drawText(text, s, 5, 3, 0xFF000000 | Visuals.color("watermark.color", 0), false);
             ctx.getMatrices().pop();
         }
         if (Visuals.on("potions")) potions(ctx, client, w, h);

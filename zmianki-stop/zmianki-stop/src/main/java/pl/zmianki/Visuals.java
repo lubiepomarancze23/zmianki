@@ -204,8 +204,8 @@ public final class Visuals {
     private static void key(DrawContext ctx, MinecraftClient client, KeyBinding key, String name, int x, int y, int w) {
         int c = color("keys.color", 0);
         boolean down = key.isPressed();
-        ctx.fill(x, y, x + w, y + 20, down ? 0xE0000000 | c : 0x90000000);
-        ctx.fill(x, y + 19, x + w, y + 20, 0xFF000000 | c);
-        ctx.drawCenteredTextWithShadow(client.textRenderer, name, x + w / 2, y + 6, down ? 0xFF000000 | (c == 0xFFFFFF ? 0x333333 : 0xFFFFFF) : 0xFF000000 | c);
+        SpaceUi.round(ctx, x, y, w - 1, 20, 6, down ? 0xD0000000 | c : 0x80101018);
+        ctx.drawText(client.textRenderer, name, x + (w - client.textRenderer.getWidth(name)) / 2, y + 6,
+                down && c == 0xFFFFFF ? 0xFF333333 : 0xFFF2F2F7, false);
     }
 }

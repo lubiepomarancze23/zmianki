@@ -134,6 +134,7 @@ public final class Effects {
 
         for (PlayerEntity p : world.getPlayers()) {
             if (Visuals.on("trail") && visible(p) && allowed("trail", p == client.player)) Shapes.step(p);
+            if (Visuals.on("ribbon") && visible(p) && allowed("ribbon", p == client.player)) Shapes.ribbonStep(p);
         }
     }
 
@@ -176,10 +177,13 @@ public final class Effects {
     private static void kill(MinecraftClient client, PlayerEntity target) {
         Vec3d pos = target.getPos();
         if (!Visuals.on("kill")) return;
-        int ghost = Visuals.opt("kill.ghost", 2, 3);
+        int ghost = Visuals.opt("kill.ghost", 2, 4);
         if (ghost == 1) Duch.spawn(pos);
         if (ghost == 2 && target instanceof net.minecraft.client.network.AbstractClientPlayerEntity skin) {
-            SkinGhost.spawn(world, skin, nextId--);
+            SkinGhost.spawn(world, skin, nextId--, false);
+        }
+        if (ghost == 3 && target instanceof net.minecraft.client.network.AbstractClientPlayerEntity skin) {
+            SkinGhost.spawn(world, skin, nextId--, true);
         }
         int special = Visuals.opt("kill.special", 0, 6);
         for (int kind = 1; kind <= 4; kind++) {

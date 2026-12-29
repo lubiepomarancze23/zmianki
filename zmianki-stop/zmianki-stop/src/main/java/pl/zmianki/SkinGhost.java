@@ -16,31 +16,39 @@ final class SkinGhost extends OtherClientPlayerEntity {
     private static final List<SkinGhost> ALL = new ArrayList<>();
     private final SkinTextures skin;
     private int time;
+    final boolean angel;
 
-    private SkinGhost(ClientWorld world, AbstractClientPlayerEntity from) {
+    private SkinGhost(ClientWorld world, AbstractClientPlayerEntity from, boolean angel) {
         super(world, new GameProfile(UUID.randomUUID(), "Duch"));
+        this.angel = angel;
         this.skin = from.getSkinTextures();
         getDataTracker().set(PLAYER_MODEL_PARTS, (byte) 127);
         refreshPositionAndAngles(from.getX(), from.getY(), from.getZ(), from.getYaw(), 0);
         noClip = true;
     }
 
-    static void spawn(ClientWorld world, AbstractClientPlayerEntity from, int id) {
-        SkinGhost ghost = new SkinGhost(world, from);
+    static void spawn(ClientWorld world, AbstractClientPlayerEntity from, int id, boolean angel) {
+        SkinGhost ghost = new SkinGhost(world, from, angel);
         ghost.setId(id);
         world.addEntity(ghost);
         ALL.add(ghost);
     }
 
+    static List<SkinGhost> all() {
+        return ALL;
+    }
+
     static void tickAll(ClientWorld world) {
         ALL.removeIf(g -> {
             g.time++;
-            g.setPosition(g.getX(), g.getY() + 0.07, g.getZ());
-            float yaw = g.getYaw() + 14;
+            // anioł startuje powoli i przyspiesza, bez kręcenia się
+            double rise = g.angel ? 0.05 + g.time * 0.003 : 0.07;
+            g.setPosition(g.getX(), g.getY() + rise, g.getZ());
+            float yaw = g.getYaw() + (g.angel ? 0 : 14);
             g.setYaw(yaw);
             g.setBodyYaw(yaw);
             g.setHeadYaw(yaw);
-            if (g.time < 45) return false;
+            if (g.time < (g.angel ? 100 : 45)) return false;
             world.removeEntity(g.getId(), Entity.RemovalReason.DISCARDED);
             return true;
         });

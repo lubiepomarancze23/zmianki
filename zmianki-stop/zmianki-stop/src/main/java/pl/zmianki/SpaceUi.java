@@ -70,6 +70,14 @@ final class SpaceUi {
     /** Prostokąt z zaokrąglonymi rogami. */
     static void round(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
+        // rysowanie w 4x większej siatce daje gładsze rogi
+        ctx.getMatrices().push();
+        ctx.getMatrices().scale(0.25f, 0.25f, 1);
+        x *= 4;
+        y *= 4;
+        w *= 4;
+        h *= 4;
+        r *= 4;
         for (int i = 0; i < r; i++) {
             double d = r - i - 0.5;
             int in = r - (int) Math.round(Math.sqrt(r * r - d * d));
@@ -77,6 +85,7 @@ final class SpaceUi {
             ctx.fill(x + in, y + h - i - 1, x + w - in, y + h - i, color);
         }
         ctx.fill(x, y + r, x + w, y + h - r, color);
+        ctx.getMatrices().pop();
     }
 
     /** Zaokrąglone pole z cienką ramką. */

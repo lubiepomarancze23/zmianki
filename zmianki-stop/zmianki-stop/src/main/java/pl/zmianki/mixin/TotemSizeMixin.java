@@ -26,4 +26,16 @@ public class TotemSizeMixin {
     private float zmianki$totemZ(float z) {
         return z * Extras.totemScale();
     }
+
+    @ModifyArg(method = "renderFloatingItem", index = 0, require = 0,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/util/math/MatrixStack;translate(FFF)V"))
+    private float zmianki$enterX(float v) {
+        return v + Extras.totemX();
+    }
+
+    @ModifyArg(method = "renderFloatingItem", index = 1, require = 0,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/util/math/MatrixStack;translate(FFF)V"))
+    private float zmianki$enterY(float v) {
+        return v + Extras.totemY();
+    }
 }

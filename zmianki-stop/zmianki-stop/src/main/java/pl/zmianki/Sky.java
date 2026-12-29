@@ -48,8 +48,9 @@ final class Sky {
         VertexConsumer out = context.consumers().getBuffer(RenderLayer.getDebugQuads());
         long now = System.currentTimeMillis();
         int rgb = GLOW[p];
+        haze(out, m, radius, now, p == 8 ? 0xD8D8DE : rgb);
         if (p <= 3) storm(out, m, radius, now, rgb);
-        if (p == 4) stars(out, m, radius, now, rgb, 450);
+        if (p == 4) stars(out, m, radius, now, rgb, 650);
         if (p == 5) {
             stars(out, m, radius, now, 0xFFFFFF, 150);
             aurora(out, m, radius, now);
@@ -73,7 +74,7 @@ final class Sky {
 
     private static void storm(VertexConsumer out, Matrix4f m, double radius, long now, int rgb) {
         double thick = radius * 0.032 * Visuals.scale("skywidth");
-        for (int i = 0; i < amount("skybolts", 20); i++) {
+        for (int i = 0; i < amount("skybolts", 32); i++) {
             long life = 1400 + i % 7 * 230;
             long shifted = now + i * 577L;
             Random r = new Random(shifted / life * 31 + i);
@@ -82,9 +83,9 @@ final class Sky {
             double light = t < 0.06 ? t / 0.06 : t < 0.12 ? 0.45 : Math.pow(1 - (t - 0.12) / 0.88, 1.6);
             int alpha = (int) (255 * light);
             if (alpha < 8) continue;
-            double around = r.nextDouble() * Math.PI * 2, up = 0.55 + r.nextDouble() * 0.7;
+            double around = r.nextDouble() * Math.PI * 2, up = -0.05 + r.nextDouble() * 1.35;
             double endAround = around + (r.nextDouble() - 0.5) * 1.5;
-            double endUp = Math.max(0.1, up - 0.25 - r.nextDouble() * 0.55);
+            double endUp = Math.max(-0.2, up - 0.25 - r.nextDouble() * 0.55);
             cloud(out, m, radius, around, up, 0.42, rgb, alpha / 5);
             cloud(out, m, radius, around + 0.18, up - 0.05, 0.22, rgb, alpha / 4);
             cloud(out, m, radius, around, up, 0.09, rgb, alpha / 2);
@@ -118,7 +119,7 @@ final class Sky {
                 double length = 0.12 + r.nextDouble() * 0.25 * depth;
                 double side = (r.nextDouble() - 0.5) * 2;
                 bolt(out, m, radius, r, a[i], u[i], a[i] + side * length,
-                        Math.max(0.08, u[i] - r.nextDouble() * length), from * 0.55, rgb, alpha * 3 / 4, depth - 1);
+                        Math.max(-0.2, u[i] - r.nextDouble() * length), from * 0.55, rgb, alpha * 3 / 4, depth - 1);
             }
         }
     }
@@ -137,10 +138,21 @@ final class Sky {
         }
     }
 
+    /** Delikatne obłoki od horyzontu po zenit, żeby żadna część nieba nie była pusta. */
+    private static void haze(VertexConsumer out, Matrix4f m, double radius, long now, int rgb) {
+        Random r = new Random(23);
+        double drift = now % 900_000 / 900_000.0 * Math.PI * 2;
+        for (int i = 0; i < 70; i++) {
+            double around = r.nextDouble() * Math.PI * 2 + drift;
+            double up = Math.asin(-0.15 + r.nextDouble() * 1.13);
+            cloud(out, m, radius * (1.03 - i * 0.0001), around, up, 0.2 + r.nextDouble() * 0.2, rgb, 32);
+        }
+    }
+
     private static void stars(VertexConsumer out, Matrix4f m, double radius, long now, int rgb, int count) {
         Random r = new Random(7);
         for (int i = 0; i < amount("skystars", count); i++) {
-            double around = r.nextDouble() * Math.PI * 2, up = 0.1 + r.nextDouble() * 1.4;
+            double around = r.nextDouble() * Math.PI * 2, up = Math.asin(-0.25 + r.nextDouble() * 1.25);
             double size = 0.002 + r.nextDouble() * 0.003;
             int alpha = (int) (170 + 80 * Math.sin(now / 400.0 + i));
             Vec3d a = dome(radius, around, up);
@@ -181,13 +193,13 @@ final class Sky {
     private static void aurora(VertexConsumer out, Matrix4f m, double radius, long now) {
         double time = now % 1_000_000 / 2500.0;
         int[] colors = {0x40FFA0, 0x40D0FF, 0xA060FF};
-        for (int band = 0; band < 3; band++) {
+        for (int band = 0; band < 5; band++) {
             int parts = 90;
             for (int i = 0; i < parts; i++) {
                 double a = i * Math.PI * 2 / parts, b = (i + 1) * Math.PI * 2 / parts;
-                double ya = 0.3 + band * 0.22 + 0.09 * Math.sin(a * 5 + time + band);
-                double yb = 0.3 + band * 0.22 + 0.09 * Math.sin(b * 5 + time + band);
-                int low = 0x80000000 | colors[band], high = colors[band];
+                double ya = -0.05 + band * 0.27 + 0.09 * Math.sin(a * 5 + time + band);
+                double yb = -0.05 + band * 0.27 + 0.09 * Math.sin(b * 5 + time + band);
+                int low = 0x80000000 | colors[band % 3], high = colors[band % 3];
                 Glow.vertex(out, m, dome(radius, a, ya), low);
                 Glow.vertex(out, m, dome(radius, b, yb), low);
                 Glow.vertex(out, m, dome(radius, b, yb + 0.22), high);

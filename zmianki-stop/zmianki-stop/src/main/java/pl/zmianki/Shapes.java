@@ -36,6 +36,7 @@ public final class Shapes {
 
     static void clear() {
         STAMPS.clear();
+        RIBBON.clear();
         FINISHERS.clear();
         LAST.clear();
     }
@@ -44,8 +45,8 @@ public final class Shapes {
     static void step(PlayerEntity p) {
         Vec3d pos = p.getPos();
         Stamp last = LAST.get(p.getUuid());
-        int style = Visuals.opt("trail.style", 0, 6);
-        double gap = style == 0 ? 0.2 : new double[]{1.3, 0.8, 0.5}[Visuals.opt("trail.amount", 1, 3)];
+        int style = Visuals.opt("trail.pattern", 0, 5) + 1;
+        double gap = new double[]{1.3, 0.8, 0.5}[Visuals.opt("trail.amount", 1, 3)];
         long now = System.currentTimeMillis();
         if (last != null && last.pos().squaredDistanceTo(pos) < gap * gap) return;
         double yaw = last == null ? 0 : Math.atan2(pos.z - last.pos().z, pos.x - last.pos().x);
@@ -69,6 +70,16 @@ public final class Shapes {
         if (Visuals.on("trail")) trails(now);
 
         finishers(now);
+        ribbons(client, delta, now);
+
+        angelic = true;
+        for (SkinGhost g : SkinGhost.all()) {
+            if (!g.angel) continue;
+            Vec3d at = g.getLerpedPos(delta);
+            wings(at, g.bodyYaw, 1.3, now % 1_000_000 / 250.0, 0xE6FFFFFF, 0x70FFF0C0);
+            ring(at.add(0, g.getHeight() + 0.35, 0), 0.34, 0.04, 0xE6FFD860);
+        }
+        angelic = false;
 
         if (!Visuals.on("aura")) return;
         double time = now % 1_000_000 / 1000.0;
@@ -78,6 +89,37 @@ public final class Shapes {
             // w pierwszej osobie u siebie tylko krąg pod nogami, żeby nic nie zasłaniało widoku
             if (p == client.player && style != 0 && client.options.getPerspective().isFirstPerson()) continue;
             aura(style, p, p.getLerpedPos(delta), MathHelper.lerp(delta, p.prevBodyYaw, p.bodyYaw), time);
+        }
+    }
+
+    // ---------- wstęga (Trails) ----------
+
+    private record Point(UUID owner, Vec3d pos, long born) {}
+
+    private static final Deque<Point> RIBBON = new ArrayDeque<>();
+    private static boolean angelic;
+
+    static void ribbonStep(PlayerEntity p) {
+        RIBBON.add(new Point(p.getUuid(), p.getPos(), System.currentTimeMillis()));
+        while (RIBBON.size() > 1500) RIBBON.removeFirst();
+    }
+
+    private static void ribbons(MinecraftClient client, float delta, long now) {
+        long life = new long[]{500, 1000, 2000}[Visuals.opt("ribbon.life", 1, 3)];
+        RIBBON.removeIf(p -> now - p.born() > life);
+        if (!Visuals.on("ribbon")) return;
+        int rgb = Visuals.color("ribbon.color", 1);
+        int strength = new int[]{60, 110, 180}[Visuals.opt("ribbon.alpha", 1, 3)];
+        double half = new double[]{0.1, 0.22, 0.38}[Visuals.opt("ribbon.width", 1, 3)];
+        Map<UUID, Point> previous = new HashMap<>();
+        for (Point p : RIBBON) {
+            Point before = previous.put(p.owner(), p);
+            if (before == null || before.pos().squaredDistanceTo(p.pos()) > 4) continue;
+            int from = (int) (strength * Math.max(0, 1 - (now - before.born()) / (double) life)) << 24 | rgb;
+            int to = (int) (strength * Math.max(0, 1 - (now - p.born()) / (double) life)) << 24 | rgb;
+            // 0.95 nad stopami to wysokość brzucha
+            Vec3d a = before.pos().add(0, 0.95, 0), b = p.pos().add(0, 0.95, 0);
+            fill(a.add(0, -half, 0), b.add(0, -half, 0), b.add(0, half, 0), a.add(0, half, 0), from, to, to, from);
         }
     }
 
@@ -162,7 +204,7 @@ public final class Shapes {
         Vec3d forward = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3d right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
         Vec3d root = o.add(0, 1.25, 0).add(forward.multiply(-0.22));
-        int style = Visuals.opt("aura.wing", 0, 5);
+        int style = (angelic ? 0 : Visuals.opt("aura.wing", 0, 5));
         double flap = 0.35 + Math.sin(t * (style == 2 ? 5 : 2.5)) * 0.25;
         int rgb = main & 0xFFFFFF;
         for (int side = -1; side <= 1; side += 2) {
@@ -374,7 +416,7 @@ public final class Shapes {
     // ---------- ślady ----------
 
     private static void trails(long now) {
-        int style = Visuals.opt("trail.style", 0, 6);
+        int style = Visuals.opt("trail.pattern", 0, 5) + 1;
         long life = LIFE[Visuals.opt("trail.life", 1, 3)];
         Map<UUID, Stamp> previous = new HashMap<>();
         for (Stamp s : STAMPS) {
@@ -386,13 +428,6 @@ public final class Shapes {
             double sx = -Math.sin(s.yaw()) * 0.18 * s.side(), sz = Math.cos(s.yaw()) * 0.18 * s.side();
             Vec3d foot = s.pos().add(sx, 0.04, sz);
             switch (style) {
-                case 0 -> { // wstęga łącząca kolejne punkty
-                    if (before == null || before.pos().squaredDistanceTo(s.pos()) > 4) continue;
-                    for (int k = 0; k < 3; k++) {
-                        double y = 0.15 + k * 0.28;
-                        line(before.pos().add(0, y, 0), s.pos().add(0, y, 0), (k == 1 ? 0.09 : 0.03) * (1 - age), color);
-                    }
-                }
                 case 1 -> flatStar(foot, 0.22 * (1 - age * 0.4), s.yaw() + age * 3, color);
                 case 2 -> heart(foot.add(0, age * 0.5, 0), 0.2, s.yaw(), color);
                 case 3 -> butterfly(foot.add(0, 0.2 + age * 1.1, 0), s.yaw(), now / 90.0 + s.born() % 7, color);
