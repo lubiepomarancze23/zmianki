@@ -1,6 +1,5 @@
 package pl.zmianki;
 
-import java.util.Random;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
@@ -9,7 +8,9 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 
@@ -18,20 +19,9 @@ import java.util.Map;
 
 /** Wspólny wygląd: tło, panel, animacje, przyciski i suwaki. */
 final class SpaceUi {
-    private static final float[][] STARS = new float[90][4];
     /** Drugi kolor gradientu dla każdego koloru z listy (poza tęczą). */
     private static final int[] SECOND = {0x22D3EE, 0x6366F1, 0xA855F7, 0x22D3EE, 0xFF9F43, 0xFF6B6B, 0x94A3B8};
     private static final Map<String, float[]> ANIM = new HashMap<>();
-
-    static {
-        Random r = new Random(1337);
-        for (float[] s : STARS) {
-            s[0] = r.nextFloat();               // x
-            s[1] = r.nextFloat();               // y
-            s[2] = 0.3f + r.nextFloat() * 1.7f; // szybkość
-            s[3] = r.nextFloat() * 6.28f;       // faza migotania
-        }
-    }
 
     static int accent() {
         return Visuals.color("gui.color", 0);
@@ -92,7 +82,7 @@ final class SpaceUi {
     static void box(DrawContext ctx, int x, int y, int w, int h, int r, int border, int fill) {
         // ramka jako sam obrys, żeby nie prześwitywała pod półprzezroczystym wnętrzem
         outline(ctx, x, y, w, h, r, border);
-        int a = Math.min(fill >>> 24, 0xA8);
+        int a = fill >>> 24;
         round(ctx, x + 1, y + 1, w - 2, h - 2, r - 1, alpha(fill, a));
     }
 
@@ -113,44 +103,46 @@ final class SpaceUi {
         ctx.fill(x + w - 1, y + r, x + w, y + h - r, color);
     }
 
+    private static final Style FONT = Style.EMPTY.withFont(Identifier.of("zmianki", "ui"));
+
+    /** Tekst gładką czcionką zamiast pikselowej. */
+    static Text font(String text) {
+        return Text.literal(text).setStyle(FONT);
+    }
+
+    static int width(String text) {
+        return MinecraftClient.getInstance().textRenderer.getWidth(font(text));
+    }
+
+    static void draw(DrawContext ctx, String text, int x, int y, int color) {
+        ctx.drawText(MinecraftClient.getInstance().textRenderer, font(text), x, y, color, false);
+    }
+
+    static void centered(DrawContext ctx, String text, int x, int y, int color) {
+        draw(ctx, text, x - width(text) / 2, y, color);
+    }
+
     static void text(DrawContext ctx, String text, int x, int y, float scale, int color) {
         ctx.getMatrices().push();
         ctx.getMatrices().translate(x, y, 0);
         ctx.getMatrices().scale(scale, scale, 1);
-        ctx.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, text, 0, 0, color);
+        draw(ctx, text, 0, 0, color);
         ctx.getMatrices().pop();
     }
 
     /** Przełącznik; t od 0 (wyłączony) do 1 (włączony). */
     static void toggle(DrawContext ctx, int x, int y, float t) {
-        round(ctx, x, y, 20, 10, 5, mix(0xFF2A2A40, 0xFF000000 | accent(), t));
+        round(ctx, x, y, 20, 10, 5, mix(0xFF34343C, 0xFF000000 | accent(), t));
         round(ctx, x + 1 + Math.round(t * 10), y + 1, 8, 8, 4, 0xFFFFFFFF);
     }
 
     static void background(DrawContext ctx, int width, int height, int panelW, int panelH) {
-        // z zapasem, żeby animacja otwierania nie odsłaniała brzegów
-        ctx.fillGradient(-width, -height, width * 2, height * 2, 0x38070710, 0x580C0A1C);
-
-        double time = Util.getMeasuringTimeMs() / 1000.0;
-        for (float[] s : STARS) {
-            int x = (int) (s[0] * width + Math.sin(time * 0.4 + s[3]) * 12);
-            int y = (int) (height - ((s[1] * height + time * s[2] * 7) % height));
-            int a = 30 + (int) (90 * (0.5 + 0.5 * Math.sin(time * s[2] + s[3])));
-            int size = s[2] > 1.5f ? 2 : 1;
-            ctx.fill(x, y, x + size, y + size, alpha(s[2] > 1 ? accent() : accent2(), a));
-        }
-
+        ctx.fill(-width, -height, width * 2, height * 2, 0x70050508);
         int left = (width - panelW) / 2, top = (height - panelH) / 2;
-        // poświata wokół panelu
-        for (int i = 6; i >= 1; i--) {
-            round(ctx, left - i, top - i, panelW + i * 2, panelH + i * 2, 8 + i, alpha(accent(), 9));
+        for (int i = 8; i >= 1; i--) {
+            round(ctx, left - i, top - i + 3, panelW + i * 2, panelH + i * 2, 12 + i, 0x0C000000);
         }
-        box(ctx, left, top, panelW, panelH, 8, 0xB04A4770, 0x900E0D18);
-        // płynący gradient na górze
-        for (int x = 8; x < panelW - 8; x++) {
-            float t = (float) (0.5 + 0.5 * Math.sin(x / 55.0 - time * 2));
-            ctx.fill(left + x, top, left + x + 1, top + 2, mix(0xFF000000 | accent(), 0xFF000000 | accent2(), t));
-        }
+        round(ctx, left, top, panelW, panelH, 12, 0xF2111114);
     }
 
     static final class Button extends PressableWidget {
@@ -197,22 +189,17 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             float h = anim(key, isHovered() || selected.getAsBoolean() ? 1 : 0);
-            int border = mix(0xFF26243F, 0xFF000000 | accent(), h);
-            int fill = mix(0xFF15141F, 0xFF201D33, h);
-            box(ctx, getX(), getY(), getWidth(), getHeight(), 6,
-                    faded ? alpha(border, 0x80) : border, faded ? alpha(fill, 0x60) : fill);
-            var font = MinecraftClient.getInstance().textRenderer;
+            int fill = mix(0xFF1A1A1F, 0xFF25252C, h);
+            round(ctx, getX(), getY(), getWidth(), getHeight(), 7, faded ? alpha(fill, 0xA0) : fill);
             int ty = getY() + (getHeight() - 8) / 2;
             String raw = getMessage().getString();
             int split = raw.indexOf(": §e");
             if (split >= 0) { // nazwa po lewej, wartość po prawej
-                String value = "‹ " + raw.substring(split + 4) + " ›";
-                ctx.drawTextWithShadow(font, raw.substring(0, split), getX() + 9, ty, 0xFFCFCFE8);
-                ctx.drawTextWithShadow(font, value, getX() + getWidth() - 9 - font.getWidth(value), ty,
-                        0xFF000000 | accent2());
+                String value = raw.substring(split + 4);
+                draw(ctx, raw.substring(0, split), getX() + 10, ty, 0xFF9A9AA5);
+                draw(ctx, value, getX() + getWidth() - 10 - SpaceUi.width(value), ty, 0xFFFFFFFF);
             } else {
-                ctx.drawCenteredTextWithShadow(font, getMessage(), getX() + getWidth() / 2, ty,
-                        mix(0xFFCFCFE8, 0xFFFFFFFF, h) & (faded ? 0xB0FFFFFF : 0xFFFFFFFF));
+                centered(ctx, raw, getX() + getWidth() / 2, ty, mix(0xFFC8C8D0, 0xFFFFFFFF, h));
             }
         }
 
@@ -239,13 +226,12 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            box(ctx, x, y, w, h, 6, isHovered() ? alpha(accent(), 0xC0) : 0x8026243F, 0x9015141F);
-            var font = MinecraftClient.getInstance().textRenderer;
+            round(ctx, x, y, w, h, 7, isHovered() ? 0xFF25252C : 0xFF1A1A1F);
             String shown = String.format(java.util.Locale.ROOT, "%.2f", percent() / 100.0);
-            ctx.drawTextWithShadow(font, name, x + 9, y + 4, 0xFFCFCFE8);
-            ctx.drawTextWithShadow(font, shown, x + w - 9 - font.getWidth(shown), y + 4, 0xFF000000 | accent2());
+            draw(ctx, name, x + 10, y + 4, 0xFF9A9AA5);
+            draw(ctx, shown, x + w - 10 - SpaceUi.width(shown), y + 4, 0xFFFFFFFF);
             int fill = (int) Math.round(value * (w - 18));
-            round(ctx, x + 9, y + h - 7, w - 18, 3, 1, 0xFF2A2A40);
+            round(ctx, x + 9, y + h - 7, w - 18, 3, 1, 0xFF34343C);
             round(ctx, x + 9, y + h - 7, Math.max(2, fill), 3, 1, 0xFF000000 | accent());
             round(ctx, x + 6 + fill, y + h - 9, 7, 7, 3, 0xFFFFFFFF);
         }
@@ -283,11 +269,10 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            box(ctx, x, y, w, h, 6, isHovered() ? 0xFF000000 | accent() : 0xFF26243F, 0xFF15141F);
-            ctx.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, getMessage(),
-                    x + w / 2, y + 4, 0xFFFFFFFF);
+            round(ctx, x, y, w, h, 7, isHovered() ? 0xFF25252C : 0xFF1A1A1F);
+            centered(ctx, getMessage().getString(), x + w / 2, y + 4, 0xFFFFFFFF);
             int fill = (int) (value * (w - 16));
-            round(ctx, x + 8, y + h - 7, w - 16, 3, 1, 0xFF2A2A40);
+            round(ctx, x + 8, y + h - 7, w - 16, 3, 1, 0xFF34343C);
             round(ctx, x + 8, y + h - 7, Math.max(2, fill), 3, 1, 0xFF000000 | accent());
             round(ctx, x + 5 + fill, y + h - 9, 7, 7, 3, 0xFFFFFFFF);
         }

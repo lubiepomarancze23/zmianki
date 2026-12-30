@@ -3,7 +3,6 @@ package pl.zmianki;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
@@ -31,7 +30,8 @@ public final class Shapes {
     private static Vec3d camera;
 
     static void init() {
-        WorldRenderEvents.AFTER_ENTITIES.register(Shapes::render);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(context ->
+                Soft.draw(true, true, out -> render(context, out)));
     }
 
     static void clear() {
@@ -45,7 +45,7 @@ public final class Shapes {
     static void step(PlayerEntity p) {
         Vec3d pos = p.getPos();
         Stamp last = LAST.get(p.getUuid());
-        int style = Visuals.opt("trail.pattern", 0, 5) + 1;
+        int style = Visuals.opt("trail.pattern", 0, 6) + 1;
         double gap = new double[]{1.3, 0.8, 0.5}[Visuals.opt("trail.amount", 1, 3)];
         long now = System.currentTimeMillis();
         if (last != null && last.pos().squaredDistanceTo(pos) < gap * gap) return;
@@ -56,12 +56,11 @@ public final class Shapes {
         while (STAMPS.size() > 600) STAMPS.removeFirst();
     }
 
-    private static void render(WorldRenderContext context) {
+    private static void render(WorldRenderContext context, VertexConsumer out) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null
-                || context.consumers() == null || context.matrixStack() == null) return;
-        buffer = context.consumers().getBuffer(RenderLayer.getLightning());
-        matrix = context.matrixStack().peek().getPositionMatrix();
+        if (client.world == null || client.player == null) return;
+        buffer = out;
+        matrix = Soft.matrix(context);
         camera = context.camera().getPos();
         float delta = context.tickCounter().getTickDelta(false);
         long now = System.currentTimeMillis();
@@ -71,15 +70,6 @@ public final class Shapes {
 
         finishers(now);
         ribbons(client, delta, now);
-
-        angelic = true;
-        for (SkinGhost g : SkinGhost.all()) {
-            if (!g.angel) continue;
-            Vec3d at = g.getLerpedPos(delta);
-            wings(at, g.bodyYaw, 1.3, now % 1_000_000 / 250.0, 0xE6FFFFFF, 0x70FFF0C0);
-            ring(at.add(0, g.getHeight() + 0.35, 0), 0.34, 0.04, 0xE6FFD860);
-        }
-        angelic = false;
 
         if (!Visuals.on("aura")) return;
         double time = now % 1_000_000 / 1000.0;
@@ -97,7 +87,6 @@ public final class Shapes {
     private record Point(UUID owner, Vec3d pos, long born) {}
 
     private static final Deque<Point> RIBBON = new ArrayDeque<>();
-    private static boolean angelic;
 
     static void ribbonStep(PlayerEntity p) {
         RIBBON.add(new Point(p.getUuid(), p.getPos(), System.currentTimeMillis()));
@@ -204,7 +193,7 @@ public final class Shapes {
         Vec3d forward = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3d right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
         Vec3d root = o.add(0, 1.25, 0).add(forward.multiply(-0.22));
-        int style = (angelic ? 0 : Visuals.opt("aura.wing", 0, 5));
+        int style = Visuals.opt("aura.wing", 0, 5);
         double flap = 0.35 + Math.sin(t * (style == 2 ? 5 : 2.5)) * 0.25;
         int rgb = main & 0xFFFFFF;
         for (int side = -1; side <= 1; side += 2) {
@@ -416,7 +405,7 @@ public final class Shapes {
     // ---------- ślady ----------
 
     private static void trails(long now) {
-        int style = Visuals.opt("trail.pattern", 0, 5) + 1;
+        int style = Visuals.opt("trail.pattern", 0, 6) + 1;
         long life = LIFE[Visuals.opt("trail.life", 1, 3)];
         Map<UUID, Stamp> previous = new HashMap<>();
         for (Stamp s : STAMPS) {
@@ -432,6 +421,7 @@ public final class Shapes {
                 case 2 -> heart(foot.add(0, age * 0.5, 0), 0.2, s.yaw(), color);
                 case 3 -> butterfly(foot.add(0, 0.2 + age * 1.1, 0), s.yaw(), now / 90.0 + s.born() % 7, color);
                 case 4 -> snowflake(foot, 0.22, s.born() % 6 + age, color);
+                case 6 -> {} // dym rysuje Soft
                 default -> { // fale jak na wodzie
                     ring(foot, 0.1 + age * 0.7, 0.018, color);
                     ring(foot, 0.04 + age * 0.4, 0.01, color);

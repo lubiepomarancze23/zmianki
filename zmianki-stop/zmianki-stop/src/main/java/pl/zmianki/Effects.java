@@ -133,7 +133,10 @@ public final class Effects {
         tickWeather(client);
 
         for (PlayerEntity p : world.getPlayers()) {
-            if (Visuals.on("trail") && visible(p) && allowed("trail", p == client.player)) Shapes.step(p);
+            if (Visuals.on("trail") && visible(p) && allowed("trail", p == client.player)) {
+                if (Visuals.opt("trail.pattern", 0, 6) == 5) Soft.smokeStep(p);
+                else Shapes.step(p);
+            }
             if (Visuals.on("ribbon") && visible(p) && allowed("ribbon", p == client.player)) Shapes.ribbonStep(p);
         }
     }
@@ -177,7 +180,7 @@ public final class Effects {
     private static void kill(MinecraftClient client, PlayerEntity target) {
         Vec3d pos = target.getPos();
         if (!Visuals.on("kill")) return;
-        int ghost = Visuals.opt("kill.ghost", 2, 4);
+        int ghost = Visuals.opt("kill.ghost", 3, 4);
         if (ghost == 1) Duch.spawn(pos);
         if (ghost == 2 && target instanceof net.minecraft.client.network.AbstractClientPlayerEntity skin) {
             SkinGhost.spawn(world, skin, nextId--, false);

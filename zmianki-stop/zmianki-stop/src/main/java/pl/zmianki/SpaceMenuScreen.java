@@ -31,7 +31,7 @@ public class SpaceMenuScreen extends Screen {
     /** id, nazwa, krótki opis */
     private static final String[][] EFFECTS = {
             {"hit", "Hit Sounds", "Dźwięk przy trafieniu"}, {"keys", "Keystrokes", "Klawisze na ekranie"},
-            {"trail", "Slady", "Wzory pod nogami"}, {"aura", "Aury", "Kręgi i skrzydła"},
+            {"trail", "Slady", "Wzory i dym za tobą"}, {"birds", "Ptaki", "Latają nad głową"}, {"aura", "Aury", "Kręgi i skrzydła"},
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
             {"ribbon", "Trails", "Wstęga za plecami"},
             {"sky", "Niebo", "Presety, burza, kolor"}, {"hitcolor", "Hit Color", "Kolor po uderzeniu"},
@@ -159,7 +159,7 @@ public class SpaceMenuScreen extends Screen {
             search = new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer, 0, 0, 100, 10,
                     Text.literal("Szukaj"));
             search.setDrawsBackground(false);
-            search.setPlaceholder(Text.literal("§8Szukaj..."));
+            search.setPlaceholder(SpaceUi.font("§8Szukaj..."));
             search.setMaxLength(20);
             search.setChangedListener(value -> {
                 effectRow = 0;
@@ -259,13 +259,12 @@ public class SpaceMenuScreen extends Screen {
         int left = left(), top = top();
 
         // pasek boczny
-        ctx.fill(left + SIDE, top + 8, left + SIDE + 1, top + PANEL_H - 8, 0xFF26243F);
-        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, left + 13, top + 9, 0f, 0f, 70, 56, 70, 56, 0xB0FFFFFF);
+        SpaceUi.round(ctx, left + 4, top + 4, SIDE - 8, PANEL_H - 8, 10, 0xFF17171B);
+        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, left + 13, top + 9, 0f, 0f, 70, 56, 70, 56, 0xE0FFFFFF);
 
         // podświetlenie przesuwa się do wybranej zakładki
         int glide = Math.round(SpaceUi.anim("nav", tab * 24));
-        SpaceUi.round(ctx, left + 8, top + 72 + glide, SIDE - 16, 20, 6, SpaceUi.alpha(SpaceUi.accent(), 60));
-        SpaceUi.round(ctx, left + 8, top + 76 + glide, 2, 12, 1, 0xFF000000 | SpaceUi.accent());
+        SpaceUi.round(ctx, left + 8, top + 72 + glide, SIDE - 16, 20, 7, 0xFF26262D);
 
         if (client.player != null) {
             PlayerListEntry me = entry(client.player.getUuid());
@@ -277,13 +276,11 @@ public class SpaceMenuScreen extends Screen {
         int x = left + SIDE + 8;
         SpaceUi.text(ctx, TABS[tab], x, top + 13, 1.3f, 0xFFFFFFFF);
         int sx = searchX(), sy = top + 9;
-        SpaceUi.box(ctx, sx, sy, 120, 17, 7, getFocused() == search ? 0xB0000000 | SpaceUi.accent() : 0x804A4770,
-                0x6015141F);
+        SpaceUi.round(ctx, sx, sy, 120, 17, 8, getFocused() == search ? 0xFF25252C : 0xFF1A1A1F);
         // lupa
         SpaceUi.round(ctx, sx + 6, sy + 4, 7, 7, 3, 0xC0CFCFE8);
-        SpaceUi.round(ctx, sx + 7, sy + 5, 5, 5, 2, 0xFF1D1B2D);
+        SpaceUi.round(ctx, sx + 7, sy + 5, 5, 5, 2, 0xFF1A1A1F);
         for (int i = 0; i < 3; i++) ctx.fill(sx + 11 + i, sy + 10 + i, sx + 13 + i, sy + 11 + i, 0xC0CFCFE8);
-        ctx.fill(x, top + 30, left + PANEL_W - 10, top + 31, 0xFF26243F);
 
         // pasek przewijania płynnie goni pozycję
         if (tab == 1) {
@@ -301,14 +298,14 @@ public class SpaceMenuScreen extends Screen {
         List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             int y = top + 38 + i * 25;
-            SpaceUi.box(ctx, x, y, PANEL_W - SIDE - 16, 22, 6, 0xFF26243F, 0xFF15141F);
+            SpaceUi.round(ctx, x, y, PANEL_W - SIDE - 16, 22, 7, 0xFF1A1A1F);
             String nick = list.get(scroll + i).getValue();
             PlayerListEntry entry = entry(list.get(scroll + i).getKey());
             if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), x + 5, y + 3, 16);
-            ctx.drawTextWithShadow(textRenderer, nick, x + 27, y + 7, 0xFFFFFFFF);
+            SpaceUi.draw(ctx, nick, x + 27, y + 7, 0xFFFFFFFF);
         }
         if (shown.isEmpty()) {
-            ctx.drawCenteredTextWithShadow(textRenderer, search.getText().isEmpty() ? "Brak graczy w promieniu 30 kratek" : "Nic nie znaleziono",
+            SpaceUi.centered(ctx, search.getText().isEmpty() ? "Brak graczy w promieniu 30 kratek" : "Nic nie znaleziono",
                     x + (PANEL_W - SIDE - 16) / 2, top + 120, 0xFF6F6D90);
         }
     }
@@ -343,8 +340,8 @@ public class SpaceMenuScreen extends Screen {
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean active = Capes.selected() == index;
-            SpaceUi.box(ctx, getX(), getY(), width, height, 6,
-                    active || isSelected() ? 0xFF000000 | SpaceUi.accent() : 0xFF26243F, 0xFF15141F);
+            SpaceUi.box(ctx, getX(), getY(), width, height, 8,
+                    active || isSelected() ? 0xFF000000 | SpaceUi.accent() : 0xFF1A1A1F, 0xFF1A1A1F);
             Identifier cape = Capes.texture(index);
             if (cape != null) {
                 ctx.drawTexture(RenderLayer::getGuiTextured, cape, getX() + 3, getY() + 6, 12f, 12f,
@@ -384,7 +381,7 @@ public class SpaceMenuScreen extends Screen {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             float h = SpaceUi.anim("nav." + index, isHovered() || tab == index ? 1 : 0);
-            ctx.drawTextWithShadow(textRenderer, getMessage(), getX() + 8 + Math.round(h * 3), getY() + 6,
+            SpaceUi.draw(ctx, getMessage().getString(), getX() + 9, getY() + 6,
                     SpaceUi.mix(0xFF8B89AC, 0xFFFFFFFF, h));
         }
 
@@ -420,7 +417,7 @@ public class SpaceMenuScreen extends Screen {
 
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (isMouseOver(mouseX, mouseY) && (button == 1 || button == 0 && mouseX > getX() + getWidth() - 16)) {
+            if (isMouseOver(mouseX, mouseY) && (button == 1 || button == 0 && mouseX > getX() + getWidth() - 20 && mouseY > getY() + 19)) {
                 settings.run();
                 return true;
             }
@@ -437,18 +434,12 @@ public class SpaceMenuScreen extends Screen {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 
             ctx.getMatrices().push();
-            // po najechaniu karta lekko się przybliża
-            ctx.getMatrices().translate(slide + x + w / 2f, y + h / 2f, 0);
-            float zoom = 1 + 0.06f * hover;
-            ctx.getMatrices().scale(zoom, zoom, 1);
-            ctx.getMatrices().translate(-x - w / 2f, -y - h / 2f, 0);
-            int border = SpaceUi.mix(SpaceUi.mix(0xFF26243F, 0xFF4A4770, hover), 0xFF000000 | SpaceUi.accent(), on * 0.8f);
-            SpaceUi.box(ctx, x, y, w, h, 7, border, SpaceUi.mix(0xFF15141F, 0xFF1D1B2D, Math.max(hover, on)));
-            SpaceUi.round(ctx, x + 5, y + 8, 2, h - 16, 1, SpaceUi.mix(0xFF3A3858, 0xFF000000 | SpaceUi.accent2(), on));
-            SpaceUi.text(ctx, name, x + 12, y + 8, 0.8f, SpaceUi.mix(0xFFB9B7D6, 0xFFFFFFFF, on));
-            SpaceUi.text(ctx, description, x + 12, y + 22, 0.55f, 0xFF6F6D90);
-            SpaceUi.toggle(ctx, x + w - 39, y + 6, on);
-            SpaceUi.text(ctx, "•••", x + w - 14, y + 7, 0.75f, SpaceUi.mix(0xFF6F6D90, 0xFFFFFFFF, hover));
+            ctx.getMatrices().translate(slide, 0, 0);
+            SpaceUi.round(ctx, x, y, w, h, 9, SpaceUi.mix(0xFF1A1A1F, 0xFF222228, hover));
+            SpaceUi.text(ctx, name, x + 10, y + 7, 0.9f, SpaceUi.mix(0xFFC4C4CC, 0xFFFFFFFF, on));
+            SpaceUi.text(ctx, description, x + 10, y + 22, 0.62f, 0xFF777781);
+            SpaceUi.toggle(ctx, x + w - 30, y + 7, on);
+            SpaceUi.text(ctx, "•••", x + w - 15, y + 22, 0.7f, SpaceUi.mix(0xFF55555F, 0xFFFFFFFF, hover));
             ctx.getMatrices().pop();
         }
 
@@ -500,7 +491,7 @@ public class SpaceMenuScreen extends Screen {
                 if (ms <= 0) color = 0xFFDC2626;
             }
             SpaceUi.round(ctx, getX(), getY(), getWidth(), getHeight(), 5, color);
-            ctx.drawCenteredTextWithShadow(textRenderer, label, getX() + getWidth() / 2, getY() + 5, 0xFFFFFFFF);
+            SpaceUi.centered(ctx, label, getX() + getWidth() / 2, getY() + 5, 0xFFFFFFFF);
         }
 
         @Override

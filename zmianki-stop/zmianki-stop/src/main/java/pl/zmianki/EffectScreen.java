@@ -39,15 +39,19 @@ public class EffectScreen extends Screen {
                     o("Zwykły dźwięk", "original", 0, ON_OFF[1], ON_OFF[0])};
             case "keys" -> new Option[]{color(0), slider("Rozmiar", "scale")};
             case "trail" -> new Option[]{
-                    o("Wzór", "pattern", 0, "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale"),
+                    o("Wzór", "pattern", 0, "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale", "Dym"),
                     color(0), o("Gęstosć", "amount", 1, "Mała", "Srednia", "Duża"),
                     o("Długosć", "life", 1, "Krótka", "Srednia", "Długa"), o("Kto", "who", 0, WHO)};
             case "aura" -> aura();
+            case "birds" -> new Option[]{
+                    color(6),
+                    o("Ilość", "amount", 1, "Mało", "Średnio", "Dużo"),
+                    o("Kto", "who", 0, WHO)};
             case "kill" -> new Option[]{
                     o("Rozsypanie", "burst", Effects.killDefault(0), ON_OFF),
                     o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
                     o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
-                    o("Duch", "ghost", 2, "Wyłączony", "Biały duch", "Postać gracza", "Anioł do nieba"),
+                    o("Duch", "ghost", 3, "Wyłączony", "Biały duch", "Postać gracza", "Anioł do nieba"),
                     o("Specjalny", "special", 0, "Brak", "Wir", "Nova", "Słup światła", "Spirala serc", "Wszystkie"),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
@@ -87,7 +91,7 @@ public class EffectScreen extends Screen {
                     o("Rozrzut", "spread", 1, "Mały", "Średni", "Duży")};
             case "esp" -> new Option[]{
                     color(4),
-                    o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala", "Świecące orbity"),
+                    o("Wzór", "style", 0, "Falujący krąg", "Dwa kręgi", "Spirala", "Świecące duchy"),
                     slider("Rozmiar", "scale")};
             case "totem" -> new Option[]{
                     o("Kształt", "style", 0, Bits.NAMES),
@@ -221,7 +225,7 @@ public class EffectScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, (height - PANEL_H) / 2 + 14, 0xFFC4B5FD);
+        SpaceUi.centered(ctx, title.getString(), width / 2, (height - PANEL_H) / 2 + 14, 0xFFFFFFFF);
     }
 
     @Override

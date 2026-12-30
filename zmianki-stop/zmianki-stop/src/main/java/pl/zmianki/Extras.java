@@ -109,7 +109,15 @@ public final class Extras {
 
     static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(Extras::tick);
-        WorldRenderEvents.AFTER_ENTITIES.register(Extras::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            if (MinecraftClient.getInstance().player != null && context.consumers() != null
+                    && context.matrixStack() != null) {
+                hearts(context, context.tickCounter().getTickDelta(false));
+            }
+        });
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(context ->
+                Soft.draw(false, false, out -> render(context, out)));
+        Soft.init();
     }
 
     static void attack(Entity entity) {
@@ -211,14 +219,13 @@ public final class Extras {
     }
 
     /** Pełne kształty w świecie (czapka, kręgi po skoku, znacznik celu). */
-    private static void render(WorldRenderContext context) {
+    private static void render(WorldRenderContext context, VertexConsumer out) {
         MinecraftClient client = MinecraftClient.getInstance();
         var me = client.player;
-        if (me == null || context.consumers() == null || context.matrixStack() == null) return;
+        if (me == null) return;
         float delta = context.tickCounter().getTickDelta(false);
         Vec3d cam = context.camera().getPos();
-        Matrix4f m = context.matrixStack().peek().getPositionMatrix();
-        VertexConsumer out = context.consumers().getBuffer(RenderLayer.getDebugQuads());
+        Matrix4f m = Soft.matrix(context);
         long now = System.currentTimeMillis();
 
         Bits.render(out, m, context.camera());
@@ -262,7 +269,7 @@ public final class Extras {
             float base = (float) at.y, height = target.getHeight();
             double time = now % 100000 / 1000.0;
             switch (Visuals.opt("esp.style", 0, 4)) {
-                case 3 -> Orbits.render(out, m, at, r, height, time, rgb);
+                case 3 -> Soft.orbits(target.getLerpedPos(delta), r, height, rgb);
                 case 1 -> { // dwa kręgi
                     flatRing(out, m, at, r, base + 0.05f, rgb);
                     flatRing(out, m, at, r, base + height, rgb);
@@ -284,7 +291,6 @@ public final class Extras {
                 }
             }
         }
-        hearts(context, delta);
     }
 
     private static void flatRing(VertexConsumer out, Matrix4f m, Vec3d at, float r, float y, int rgb) {
@@ -325,6 +331,7 @@ public final class Extras {
             RINGS.clear();
             Bits.clear();
             Duch.clear();
+            Soft.clear();
         }
         if (world == null || client.player == null || client.isPaused()) return;
         ticks++;

@@ -42,16 +42,25 @@ final class SkinGhost extends OtherClientPlayerEntity {
         ALL.removeIf(g -> {
             g.time++;
             // anioł startuje powoli i przyspiesza, bez kręcenia się
-            double rise = g.angel ? 0.05 + g.time * 0.003 : 0.07;
+            double rise = g.angel ? speed(g.time) : 0.07;
             g.setPosition(g.getX(), g.getY() + rise, g.getZ());
             float yaw = g.getYaw() + (g.angel ? 0 : 14);
             g.setYaw(yaw);
             g.setBodyYaw(yaw);
             g.setHeadYaw(yaw);
-            if (g.time < (g.angel ? 100 : 45)) return false;
+            if (g.time < (g.angel ? 90 : 45)) return false;
             world.removeEntity(g.getId(), Entity.RemovalReason.DISCARDED);
             return true;
         });
+    }
+
+    /** Anioł: najpierw wisi i rozkłada skrzydła, potem przyspiesza w górę. */
+    static double speed(int tick) {
+        return tick < 20 ? 0.025 : Math.min(0.4, 0.025 + (tick - 20) * 0.006);
+    }
+
+    double age(float delta) {
+        return time + delta;
     }
 
     static void clear() {
