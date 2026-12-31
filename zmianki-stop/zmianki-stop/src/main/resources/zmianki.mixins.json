@@ -1,2 +1,2 @@
 { "required": true, "package": "pl.zmianki.mixin", "compatibilityLevel": "JAVA_21",
-  "client": ["CapeMixin", "ClickMixin", "SlotAccessor", "CrosshairMixin", "SkyMixin", "TimeMixin", "HurtCamMixin", "SwingMixin", "TotemMixin", "TotemSizeMixin", "OverlayAccessor", "SoundMixin"], "injectors": { "defaultRequire": 1 } }
+  "client": ["CapeMixin", "ClickMixin", "SlotAccessor", "CrosshairMixin", "SkyMixin", "TimeMixin", "HurtCamMixin", "SwingMixin", "TotemMixin", "TotemSizeMixin", "OverlayAccessor", "SoundMixin", "ViewModelMixin"], "injectors": { "defaultRequire": 1 } }

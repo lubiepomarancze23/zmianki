@@ -213,6 +213,26 @@ public final class Extras {
         return Visuals.on("hurtcam");
     }
 
+    /** Przesunięcie, obrót i rozmiar ręki z przedmiotem; suwak 1.00 to brak zmian. */
+    public static void viewModel(net.minecraft.client.util.math.MatrixStack matrices, int side) {
+        if (!Visuals.on("viewmodel")) return;
+        // środek przedmiotu na ekranie, żeby obrót i rozmiar działały wokół niego
+        float px = side * 0.56f, py = -0.52f, pz = -0.72f;
+        float size = 1 + (Visuals.scale("viewmodel") - 1) * 1.4f;
+        matrices.translate(px + side * (Visuals.scale("viewmodelx") - 1) * 0.9f,
+                py + (Visuals.scale("viewmodely") - 1) * 0.9f,
+                pz - (Visuals.scale("viewmodelz") - 1) * 1.2f);
+        matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_X.rotationDegrees(turn("viewmodelrx")));
+        matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(side * turn("viewmodelry")));
+        matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(side * turn("viewmodelrz")));
+        matrices.scale(size, size, size);
+        matrices.translate(-px, -py, -pz);
+    }
+
+    private static float turn(String id) {
+        return (Visuals.scale(id) - 1) * 180;
+    }
+
     /** Długość machnięcia ręką w tickach albo 0, gdy zostaje zwykła. */
     public static int swingDuration() {
         if (!Visuals.on("swing")) return 0;

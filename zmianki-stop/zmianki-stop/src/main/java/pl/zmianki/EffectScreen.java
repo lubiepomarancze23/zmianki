@@ -42,6 +42,14 @@ public class EffectScreen extends Screen {
                     o("Wzór", "pattern", 0, "Gwiazdki", "Serca", "Motyle", "Snieżynki", "Fale", "Dym"),
                     color(0), o("Gęstosć", "amount", 1, "Mała", "Srednia", "Duża"),
                     o("Długosć", "life", 1, "Krótka", "Srednia", "Długa"), o("Kto", "who", 0, WHO)};
+            case "viewmodel" -> new Option[]{
+                    slider("Rozmiar", "scale"),
+                    slider("Na boki", "x"),
+                    slider("Góra / dół", "y"),
+                    slider("Bliżej / dalej", "z"),
+                    slider("Pochylenie", "rx"),
+                    slider("Obrót", "ry"),
+                    slider("Przechył", "rz")};
             case "aura" -> aura();
             case "birds" -> new Option[]{
                     color(6),
@@ -52,6 +60,7 @@ public class EffectScreen extends Screen {
                     o("Piorun", "bolt", Effects.killDefault(1), ON_OFF),
                     o("Plusk", "splash", Effects.killDefault(2), ON_OFF),
                     o("Duch", "figure", 3, "Wyłączony", "Biały duch", "Postać gracza", "Anioł do nieba"),
+                    o("Długość anioła", "length", 1, "3 s", "4,5 s", "6 s", "9 s", "12 s"),
                     o("Specjalny", "special", 0, "Brak", "Wir", "Nova", "Słup światła", "Spirala serc", "Wszystkie"),
                     o("Kształt", "shape", 0, Bits.NAMES), color(4)};
             case "sky" -> new Option[]{
@@ -204,6 +213,7 @@ public class EffectScreen extends Screen {
             case "swing" -> "Zmienia szybkość animacji machania ręką.";
             case "hurtcam" -> "Blokuje trzęsienie kamery, gdy dostajesz obrażenia.";
             case "bright" -> "Rozjaśnia ciemność, jak widzenie w nocy.";
+            case "viewmodel" -> "Ustawia rękę i przedmiot w 1. osobie. 1.00 to normalnie.";
             case "percent" -> "Pokazuje procent z miecza gracza pod celownikiem.";
             default -> "";
         };
@@ -227,7 +237,7 @@ public class EffectScreen extends Screen {
     @Override
     protected void init() {
         row = 0;
-        panelH = 62 + (options(id).length + (movable() ? 2 : 1)) * 25;
+        panelH = 62 + (options(id).length + (movable() || id.equals("viewmodel") ? 2 : 1)) * 25;
         for (Option option : options(id)) {
             if (option.values().length == 0) {
                 // totem na ekranie ma osobny klucz, reszta to "<nazwa>.scale"
@@ -251,6 +261,15 @@ public class EffectScreen extends Screen {
         }
         if (movable()) {
             button(Text.literal("Przesuń na ekranie"), () -> client.setScreen(new HudEditScreen(this)));
+        }
+        if (id.equals("viewmodel")) {
+            button(Text.literal("Resetuj"), () -> {
+                for (String key : new String[]{"", "x", "y", "z", "rx", "ry", "rz"}) {
+                    Visuals.S.set("viewmodel" + key + ".scale", 100);
+                }
+                Visuals.S.save();
+                clearAndInit();
+            });
         }
         button(Text.literal("« Wróć"), this::close);
     }

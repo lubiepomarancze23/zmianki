@@ -32,7 +32,7 @@ public class SpaceMenuScreen extends Screen {
     /** id, nazwa, krótki opis */
     private static final String[][] EFFECTS = {
             {"hit", "Hit Sounds", "Dźwięk przy trafieniu"}, {"keys", "Keystrokes", "Klawisze na ekranie"},
-            {"trail", "Ślady", "Wzory i dym za tobą"}, {"birds", "Ptaki", "Latają nad głową"}, {"aura", "Aura", "Kręgi i skrzydła"},
+            {"trail", "Ślady", "Wzory i dym za tobą"}, {"viewmodel", "View Model", "Wygląd ręki"}, {"birds", "Ptaki", "Latają nad głową"}, {"aura", "Aura", "Kręgi i skrzydła"},
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
             {"ribbon", "Trails", "Wstęga za plecami"},
             {"sky", "Niebo", "Presety, burza, kolor"}, {"hitcolor", "Hit Color", "Kolor po uderzeniu"},
@@ -62,7 +62,7 @@ public class SpaceMenuScreen extends Screen {
     private static final String[] TABS = {"Bomba Mod", "PvP", "Visuals", "Peleryny", "Cheaty"};
     private static final java.util.Set<String> PVP = java.util.Set.of("hit", "kill", "cross", "hitcolor", "marker",
             "damage", "particles", "bubbles", "esp", "totem", "targethud", "combo", "ring", "hearts", "keys",
-            "potions", "hurtcam", "swing");
+            "potions", "hurtcam", "swing", "viewmodel");
 
     private long openedAt = -1;
     private static long tabAt;
