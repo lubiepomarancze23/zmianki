@@ -471,7 +471,7 @@ public class SpaceMenuScreen extends Screen {
             SpaceUi.text(ctx, name, x + (w - Math.round(SpaceUi.width(name) * 0.75f)) / 2, y + 31, 0.75f,
                     SpaceUi.mix(0xFFB0B0BA, 0xFFFFFFFF, on));
             SpaceUi.round(ctx, x + 6, y + h - 15, w - 12, 10, 5,
-                    SpaceUi.mix(0xFF26262D, SpaceUi.mix(0xFF19191E, accent, 0.35f), on));
+                    SpaceUi.mix(0xFF26262D, 0xFF16A34A, on));
             String label = state.getAsBoolean() ? "Włączone" : "Wyłączone";
             SpaceUi.text(ctx, label, x + (w - Math.round(SpaceUi.width(label) * 0.6f)) / 2, y + h - 13, 0.6f,
                     SpaceUi.mix(0xFFA8A8B2, 0xFFFFFFFF, on));
