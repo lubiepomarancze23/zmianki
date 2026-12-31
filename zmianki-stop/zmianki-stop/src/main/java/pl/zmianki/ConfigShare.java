@@ -2,6 +2,13 @@ package pl.zmianki;
 
 import com.google.gson.Gson;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -20,6 +27,29 @@ final class ConfigShare {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
 
     private ConfigShare() {}
+
+    private static final String PREFIX = "SHARK:";
+    private static final int MAX_JSON = 100_000;
+
+    /** Cały config spakowany w tekst; działa bez serwera. */
+    static String pack(String json) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (GZIPOutputStream zip = new GZIPOutputStream(bytes)) {
+            zip.write(json.getBytes(StandardCharsets.UTF_8));
+        }
+        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
+    }
+
+    static String unpack(String text) throws IOException {
+        String code = text.replaceAll("\\s", ""); // Discord lubi łamać długie linie
+        if (!code.startsWith(PREFIX) || code.length() > MAX_JSON) throw new IOException("to nie jest kod");
+        byte[] zipped = Base64.getUrlDecoder().decode(code.substring(PREFIX.length()));
+        try (GZIPInputStream zip = new GZIPInputStream(new ByteArrayInputStream(zipped))) {
+            byte[] json = zip.readNBytes(MAX_JSON + 1);
+            if (json.length > MAX_JSON) throw new IOException("za duży");
+            return new String(json, StandardCharsets.UTF_8);
+        }
+    }
 
     static boolean ready() {
         return !DB.isEmpty();

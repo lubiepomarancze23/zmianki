@@ -117,12 +117,14 @@ public class ProfileScreen extends Screen {
         shownCode = null;
         try {
             Profile p = read(config);
-            if (p.code != null) {
-                showCode(p.code);
+            if (!ConfigShare.ready()) { // bez bazy: cały config idzie do schowka
+                p.code = null;
+                client.keyboard.setClipboard(ConfigShare.pack(new Gson().toJson(p)));
+                status = "§aSkopiowano! Wyślij kod znajomemu (Ctrl+V)";
                 return;
             }
-            if (!ConfigShare.ready()) {
-                status = "§cUdostępnianie nie jest skonfigurowane";
+            if (p.code != null) {
+                showCode(p.code);
                 return;
             }
             String json = new Gson().toJson(p);
@@ -180,7 +182,7 @@ public class ProfileScreen extends Screen {
                 } else if (json == null) {
                     status = "§cNie ma takiego kodu";
                 } else {
-                    importProfile(code, json);
+                    importProfile("Kod " + code, code, json);
                 }
                 refresh();
             }));
@@ -188,7 +190,21 @@ public class ProfileScreen extends Screen {
         clearAndInit();
     }
 
-    private void importProfile(String code, String json) {
+    /** Kod skopiowany od znajomego trafia na listę jako nowy config. */
+    private void importClipboard() {
+        shownCode = null;
+        try {
+            String json = ConfigShare.unpack(client.keyboard.getClipboard().trim());
+            int number = 1;
+            while (Files.exists(file("Import " + number))) number++;
+            importProfile("Import " + number, null, json);
+        } catch (Exception e) {
+            status = "§cNajpierw skopiuj kod (zaczyna się od SHARK:)";
+        }
+        clearAndInit();
+    }
+
+    private void importProfile(String title, String code, String json) {
         try {
             // dane są od innego gracza, więc sprawdzamy je przed zapisem
             Profile p = new Gson().fromJson(json, Profile.class);
@@ -197,8 +213,8 @@ public class ProfileScreen extends Screen {
             p.min = Math.max(0, Math.min(100, p.min));
             p.max = Math.max(p.min, Math.min(100, p.max));
             p.code = code;
-            write("Kod " + code, p);
-            status = "§aDodano: Kod " + code + " (kliknij Wczytaj)";
+            write(title, p);
+            status = "§aDodano: " + title + " (kliknij Wczytaj)";
             adding = false;
             codeField.setText("");
         } catch (Exception e) {
@@ -237,7 +253,9 @@ public class ProfileScreen extends Screen {
         codeField.setTextPredicate(t -> t.matches("[0-9]*"));
         codeField.setPlaceholder(Text.literal("§8Wpisz 10-cyfrowy kod"));
         codeField.setText(typedCode);
-        if (adding) {
+        if (adding && !ConfigShare.ready()) {
+            button(x, y, 280, "§aWklej kod ze schowka", this::importClipboard);
+        } else if (adding) {
             addDrawableChild(codeField);
             button(x + 206, y, 74, "§aDodaj", () -> {
                 if (!busy) addByCode();

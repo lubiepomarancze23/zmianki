@@ -635,7 +635,7 @@ public final class Extras {
         if (Visuals.on("watermark")) {
             int mode = Visuals.opt("watermark.mode", 0, 3);
             String fps = client.getCurrentFps() + " FPS";
-            String s = mode == 1 ? "SharkClient" : mode == 2 ? fps : "SharkClient | " + fps;
+            String s = mode == 1 ? "SharkVisuals" : mode == 2 ? fps : "SharkVisuals | " + fps;
             float size = scale("watermark");
             int bw = text.getWidth(s) + 10;
             int[] at = Hud.place("watermark", (int) (bw * size), (int) (13 * size), w, h, cx - bw / 2, 3);

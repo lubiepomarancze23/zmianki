@@ -1,7 +1,7 @@
 plugins { id 'fabric-loom' version '1.9-SNAPSHOT' }
 version = '1.0.0'
 group = 'pl.zmianki'
-base { archivesName = 'sharkclient' }
+base { archivesName = 'sharkvisuals' }
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.4'
     mappings 'net.fabricmc:yarn:1.21.4+build.8:v2'
