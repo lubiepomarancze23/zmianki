@@ -6,7 +6,7 @@ import net.minecraft.text.Text;
 
 /** Ustawienia jednego efektu (otwierane prawym przyciskiem). */
 public class EffectScreen extends Screen {
-    private static final int PANEL_W = 240, PANEL_H = 258;
+    private static final int PANEL_W = 240;
     private static final String[] WHO = {"Wszyscy", "Tylko ja", "Tylko inni"};
 
     private static final String[] ON_OFF = {"Wyłączone", "Włączone"};
@@ -171,9 +171,52 @@ public class EffectScreen extends Screen {
         return all;
     }
 
+    private static String about(String id) {
+        return switch (id) {
+            case "hit" -> "Puszcza wybrany dźwięk, gdy kogoś trafisz.";
+            case "keys" -> "Pokazuje na ekranie, które klawisze i przyciski myszy wciskasz.";
+            case "trail" -> "Zostawia za graczem wzory albo lekką smugę dymu.";
+            case "aura" -> "Ozdoby wokół gracza: kręgi, skrzydła, aureola i inne.";
+            case "birds" -> "Małe ptaki krążące nad głową.";
+            case "kill" -> "Efekt po zabiciu gracza, np. anioł odlatujący do nieba.";
+            case "cross" -> "Zamienia zwykły celownik na wybrany przez Ciebie.";
+            case "ribbon" -> "Kolorowa wstęga ciągnąca się za plecami.";
+            case "sky" -> "Zmienia wygląd i porę dnia na niebie. Widzisz to tylko Ty.";
+            case "hitcolor" -> "Zmienia kolor, na który błyska trafiony gracz.";
+            case "hearts" -> "Pokazuje życie widocznych graczy w sercach nad głową.";
+            case "weather" -> "Ustawia Twoją własną pogodę: deszcz, śnieg, gwiazdy i inne.";
+            case "fake" -> "Manekin do testowania efektów. Pada po 5 ciosach.";
+            case "marker" -> "Znaczek na celowniku, który potwierdza trafienie.";
+            case "damage" -> "Pokazuje liczbę zadanych obrażeń w sercach.";
+            case "particles" -> "Cząsteczki wylatujące z przeciwnika po ciosie.";
+            case "bubbles" -> "Bąbelki wylatujące z przeciwnika po ciosie.";
+            case "esp" -> "Ozdobny efekt wokół przeciwnika, którego bijesz i widzisz.";
+            case "totem" -> "Efekt i animacja po pęknięciu totemu.";
+            case "targethud" -> "Okienko z twarzą, życiem i ekwipunkiem przeciwnika.";
+            case "combo" -> "Liczy Twoje ciosy z rzędu.";
+            case "ring" -> "Kółko przy celowniku pokazujące naładowanie ataku.";
+            case "watermark" -> "Napis z nazwą klienta i liczbą FPS.";
+            case "potions" -> "Lista aktywnych efektów mikstur i ich czas.";
+            case "jumpcircle" -> "Rozchodzący się krąg w miejscu skoku.";
+            case "jumpfx" -> "Cząsteczki pod nogami przy skoku.";
+            case "ambient" -> "Cząsteczki unoszące się w powietrzu wokół Ciebie.";
+            case "hat" -> "Stożkowy kapelusz nad głową gracza.";
+            case "swing" -> "Zmienia szybkość animacji machania ręką.";
+            case "hurtcam" -> "Blokuje trzęsienie kamery, gdy dostajesz obrażenia.";
+            case "bright" -> "Rozjaśnia ciemność, jak widzenie w nocy.";
+            case "percent" -> "Pokazuje procent z miecza gracza pod celownikiem.";
+            default -> "";
+        };
+    }
+
     private final Screen parent;
     private final String id;
     private int row;
+    private int panelH = 250;
+
+    private boolean movable() {
+        return java.util.List.of("keys", "potions", "watermark", "targethud", "combo", "percent", "hearts").contains(id);
+    }
 
     public EffectScreen(Screen parent, String id, String name) {
         super(Text.literal(name));
@@ -184,11 +227,12 @@ public class EffectScreen extends Screen {
     @Override
     protected void init() {
         row = 0;
+        panelH = 62 + (options(id).length + (movable() ? 2 : 1)) * 25;
         for (Option option : options(id)) {
             if (option.values().length == 0) {
                 // totem na ekranie ma osobny klucz, reszta to "<nazwa>.scale"
                 String key = option.key().equals("scale") ? id + ".scale" : id + option.key() + ".scale";
-                int y = (height - PANEL_H) / 2 + 36 + row++ * 27;
+                int y = (height - panelH) / 2 + 52 + row++ * 25;
                 addDrawableChild(new SpaceUi.Scale(width / 2 - 100, y, 200, option.label(), key));
                 continue;
             }
@@ -205,27 +249,27 @@ public class EffectScreen extends Screen {
                 clearAndInit();
             });
         }
-        if (java.util.List.of("keys", "potions", "watermark", "targethud", "combo", "percent", "hearts").contains(id)) {
+        if (movable()) {
             button(Text.literal("Przesuń na ekranie"), () -> client.setScreen(new HudEditScreen(this)));
         }
         button(Text.literal("« Wróć"), this::close);
     }
 
     private void button(Text text, Runnable action) {
-        int y = (height - PANEL_H) / 2 + 36 + row++ * 27;
+        int y = (height - panelH) / 2 + 52 + row++ * 25;
         addDrawableChild(new SpaceUi.Button(width / 2 - 100, y, 200, 22, text, () -> false, action));
     }
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        applyBlur();
-        SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
+        SpaceUi.background(ctx, width, height, PANEL_W, panelH);
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
-        SpaceUi.centered(ctx, title.getString(), width / 2, (height - PANEL_H) / 2 + 14, 0xFFFFFFFF);
+        SpaceUi.centered(ctx, title.getString(), width / 2, (height - panelH) / 2 + 12, 0xFFFFFFFF);
+        SpaceUi.description(ctx, about(id), width / 2, (height - panelH) / 2 + 27, PANEL_W - 24);
     }
 
     @Override

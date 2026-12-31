@@ -32,7 +32,7 @@ public class SpaceMenuScreen extends Screen {
     /** id, nazwa, krótki opis */
     private static final String[][] EFFECTS = {
             {"hit", "Hit Sounds", "Dźwięk przy trafieniu"}, {"keys", "Keystrokes", "Klawisze na ekranie"},
-            {"trail", "Slady", "Wzory i dym za tobą"}, {"birds", "Ptaki", "Latają nad głową"}, {"aura", "Aury", "Kręgi i skrzydła"},
+            {"trail", "Ślady", "Wzory i dym za tobą"}, {"birds", "Ptaki", "Latają nad głową"}, {"aura", "Aura", "Kręgi i skrzydła"},
             {"kill", "Finisher", "Efekt po zabiciu"}, {"cross", "Celownik", "Własny kształt"},
             {"ribbon", "Trails", "Wstęga za plecami"},
             {"sky", "Niebo", "Presety, burza, kolor"}, {"hitcolor", "Hit Color", "Kolor po uderzeniu"},
@@ -264,7 +264,6 @@ public class SpaceMenuScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        applyBlur();
         SpaceUi.background(ctx, width, height, PANEL_W, PANEL_H);
         int left = left(), top = top();
 
@@ -290,9 +289,9 @@ public class SpaceMenuScreen extends Screen {
         SpaceUi.round(ctx, px + pw / 2 - 7, top + 28, 14, 2, 1, 0xFF000000 | SpaceUi.accent());
 
         int sx = searchX(), sy = top + 9;
-        SpaceUi.round(ctx, sx, sy, 96, 18, 9, getFocused() == search ? 0xFF25252C : 0xFF1A1A1F);
+        SpaceUi.round(ctx, sx, sy, 96, 18, 9, getFocused() == search ? 0xB82C2C35 : 0x901A1A1F);
         SpaceUi.round(ctx, sx + 6, sy + 5, 7, 7, 3, 0xC0CFCFE8);
-        SpaceUi.round(ctx, sx + 7, sy + 6, 5, 5, 2, 0xFF1A1A1F);
+        SpaceUi.round(ctx, sx + 7, sy + 6, 5, 5, 2, 0xD01A1A1F);
         for (int i = 0; i < 3; i++) ctx.fill(sx + 11 + i, sy + 11 + i, sx + 13 + i, sy + 12 + i, 0xC0CFCFE8);
 
         // stopka z graczem
@@ -319,7 +318,7 @@ public class SpaceMenuScreen extends Screen {
         List<Map.Entry<UUID, String>> list = new ArrayList<>(shown.entrySet());
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             int y = top + 38 + i * 25;
-            SpaceUi.round(ctx, x, y, PANEL_W - 20, 22, 7, 0xFF1A1A1F);
+            SpaceUi.round(ctx, x, y, PANEL_W - 20, 22, 7, 0x901A1A1F);
             String nick = list.get(scroll + i).getValue();
             PlayerListEntry entry = entry(list.get(scroll + i).getKey());
             if (entry != null) PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), x + 5, y + 3, 16);
@@ -467,15 +466,15 @@ public class SpaceMenuScreen extends Screen {
 
             ctx.getMatrices().push();
             ctx.getMatrices().translate(0, (1 - in) * (1 - in) * 14 - hover * 1.5f, 0);
-            SpaceUi.round(ctx, x, y, w, h, 9, SpaceUi.mix(0xFF19191E, 0xFF23232A, hover));
-            icon(ctx, id, x + w / 2f - 9, y + 9, 18, SpaceUi.mix(0xFF6C6C76, accent, on));
+            SpaceUi.round(ctx, x, y, w, h, 9, SpaceUi.alpha(SpaceUi.mix(0xFF19191E, 0xFF2C2C35, hover), 0x90));
+            icon(ctx, id, x + w / 2f - 9, y + 9, 18, SpaceUi.mix(0xFF9A9AA5, accent, on));
             SpaceUi.text(ctx, name, x + (w - Math.round(SpaceUi.width(name) * 0.75f)) / 2, y + 31, 0.75f,
                     SpaceUi.mix(0xFFB0B0BA, 0xFFFFFFFF, on));
             SpaceUi.round(ctx, x + 6, y + h - 15, w - 12, 10, 5,
                     SpaceUi.mix(0xFF26262D, SpaceUi.mix(0xFF19191E, accent, 0.35f), on));
             String label = state.getAsBoolean() ? "Włączone" : "Wyłączone";
             SpaceUi.text(ctx, label, x + (w - Math.round(SpaceUi.width(label) * 0.6f)) / 2, y + h - 13, 0.6f,
-                    SpaceUi.mix(0xFF77777F, 0xFFFFFFFF, on));
+                    SpaceUi.mix(0xFFA8A8B2, 0xFFFFFFFF, on));
             icon(ctx, "gear", x + w - 13, y + 5, 8, SpaceUi.mix(0xFF4A4A54, 0xFFFFFFFF, hover));
             ctx.getMatrices().pop();
         }

@@ -130,6 +130,19 @@ final class SpaceUi {
         ctx.getMatrices().pop();
     }
 
+    /** Zawinięty, wyśrodkowany opis mniejszą czcionką. */
+    static void description(DrawContext ctx, String text, int centerX, int y, int width) {
+        var renderer = MinecraftClient.getInstance().textRenderer;
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(centerX, y, 0);
+        ctx.getMatrices().scale(0.7f, 0.7f, 1);
+        int line = 0;
+        for (var part : renderer.wrapLines(font(text), (int) (width / 0.7f))) {
+            ctx.drawText(renderer, part, -renderer.getWidth(part) / 2, line++ * 11, 0xFFC4C4CE, false);
+        }
+        ctx.getMatrices().pop();
+    }
+
     /** Przełącznik; t od 0 (wyłączony) do 1 (włączony). */
     static void toggle(DrawContext ctx, int x, int y, float t) {
         round(ctx, x, y, 20, 10, 5, mix(0xFF34343C, 0xFF000000 | accent(), t));
@@ -137,12 +150,9 @@ final class SpaceUi {
     }
 
     static void background(DrawContext ctx, int width, int height, int panelW, int panelH) {
-        ctx.fill(-width, -height, width * 2, height * 2, 0x70050508);
+        ctx.fill(-width, -height, width * 2, height * 2, 0x20050508);
         int left = (width - panelW) / 2, top = (height - panelH) / 2;
-        for (int i = 8; i >= 1; i--) {
-            round(ctx, left - i, top - i + 3, panelW + i * 2, panelH + i * 2, 12 + i, 0x0C000000);
-        }
-        round(ctx, left, top, panelW, panelH, 12, 0xF2111114);
+        round(ctx, left, top, panelW, panelH, 12, 0x8C111114);
     }
 
     static final class Button extends PressableWidget {
@@ -189,8 +199,8 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             float h = anim(key, isHovered() || selected.getAsBoolean() ? 1 : 0);
-            int fill = mix(0xFF1A1A1F, 0xFF25252C, h);
-            round(ctx, getX(), getY(), getWidth(), getHeight(), 7, faded ? alpha(fill, 0xA0) : fill);
+            int fill = alpha(mix(0xFF1A1A1F, 0xFF2C2C35, h), 0xA8);
+            round(ctx, getX(), getY(), getWidth(), getHeight(), 7, faded ? alpha(fill, 0x80) : fill);
             int ty = getY() + (getHeight() - 8) / 2;
             String raw = getMessage().getString();
             int split = raw.indexOf(": §e");
@@ -226,7 +236,7 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            round(ctx, x, y, w, h, 7, isHovered() ? 0xFF25252C : 0xFF1A1A1F);
+            round(ctx, x, y, w, h, 7, isHovered() ? 0xB82C2C35 : 0xA81A1A1F);
             String shown = String.format(java.util.Locale.ROOT, "%.2f", percent() / 100.0);
             draw(ctx, name, x + 10, y + 4, 0xFF9A9AA5);
             draw(ctx, shown, x + w - 10 - SpaceUi.width(shown), y + 4, 0xFFFFFFFF);
@@ -269,7 +279,7 @@ final class SpaceUi {
         @Override
         public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            round(ctx, x, y, w, h, 7, isHovered() ? 0xFF25252C : 0xFF1A1A1F);
+            round(ctx, x, y, w, h, 7, isHovered() ? 0xB82C2C35 : 0xA81A1A1F);
             centered(ctx, getMessage().getString(), x + w / 2, y + 4, 0xFFFFFFFF);
             int fill = (int) (value * (w - 16));
             round(ctx, x + 8, y + h - 7, w - 16, 3, 1, 0xFF34343C);
