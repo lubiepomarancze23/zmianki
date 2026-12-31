@@ -25,7 +25,7 @@ public class SpaceMenuScreen extends Screen {
     private static final int ROWS = 8, RANGE = 30;
     private static final long TIME = 60_000, BOOM = 3_000;
 
-    /** 0 = Bomba Mod, 1 = Visuals, 2 = Peleryny, 3 = Cheaty. */
+    /** 0 = Bomba Mod, 1 = PvP, 2 = Visuals, 3 = Peleryny, 4 = Cheaty. */
     private static int tab = 0;
 
     /** id, nazwa, krótki opis */
@@ -58,7 +58,10 @@ public class SpaceMenuScreen extends Screen {
 
     private static final Identifier LOGO = Identifier.of("zmianki", "textures/gui/logo.png");
 
-    private static final String[] TABS = {"Bomba Mod", "Visuals", "Peleryny", "Cheaty"};
+    private static final String[] TABS = {"Bomba Mod", "PvP", "Visuals", "Peleryny", "Cheaty"};
+    private static final java.util.Set<String> PVP = java.util.Set.of("hit", "kill", "cross", "hitcolor", "marker",
+            "damage", "particles", "bubbles", "esp", "totem", "targethud", "combo", "ring", "hearts", "keys",
+            "potions", "hurtcam", "swing");
 
     private long openedAt = -1;
     private static long tabAt;
@@ -119,7 +122,7 @@ public class SpaceMenuScreen extends Screen {
     }
 
     private List<String[]> effects() {
-        return java.util.Arrays.stream(EFFECTS).filter(e -> matches(e[1] + " " + e[2])).toList();
+        return java.util.Arrays.stream(EFFECTS).filter(e -> PVP.contains(e[0]) == (tab == 1) && matches(e[1] + " " + e[2])).toList();
     }
 
     private PlayerListEntry entry(UUID id) {
@@ -135,7 +138,10 @@ public class SpaceMenuScreen extends Screen {
     }
 
     private static void switchTab(int next) {
-        if (tab != next) tabAt = Util.getMeasuringTimeMs();
+        if (tab != next) {
+            tabAt = Util.getMeasuringTimeMs();
+            effectRow = 0;
+        }
         tab = next;
     }
 
@@ -147,7 +153,7 @@ public class SpaceMenuScreen extends Screen {
         }
         int left = left(), top = top();
         for (int i = 0; i < TABS.length; i++) {
-            addDrawableChild(new NavButton(left + 8, top + 72 + i * 24, i));
+            addDrawableChild(new NavButton(left + 8, top + 56 + i * 22, i));
         }
         addDrawableChild(new SpaceUi.Button(left + 8, top + PANEL_H - 52, SIDE - 16, 18, Text.literal("● Motyw"),
                 () -> false, () -> client.setScreen(new ColorScreen(this, "gui.color", 0, false))).faded());
@@ -174,7 +180,7 @@ public class SpaceMenuScreen extends Screen {
                 () -> false, () -> client.setScreen(new ProfileScreen(this))));
 
         int x = left + SIDE + 8, y = top + 38;
-        if (tab == 1) {
+        if (tab == 1 || tab == 2) {
             List<String[]> effects = effects();
             for (int i = effectRow * 2; i < effects.size() && i < effectRow * 2 + 10; i++) {
                 int n = i - effectRow * 2;
@@ -191,7 +197,7 @@ public class SpaceMenuScreen extends Screen {
             return;
         }
 
-        if (tab == 2) {
+        if (tab == 3) {
             for (int i = 0; i < Capes.NAMES.length; i++) {
                 if (matches(Capes.NAMES[i])) {
                     addDrawableChild(new CapeButton(x + (i % 6) * 48, y + (i / 6) * 96, i));
@@ -200,7 +206,7 @@ public class SpaceMenuScreen extends Screen {
             return;
         }
 
-        if (tab == 3) {
+        if (tab == 4) {
             int row = 0;
             if (matches("Zmianki losowanie")) addDrawableChild(new Card(x, y + 39 * row++, 288, 35, 0, "zmianki", "Zmianki", "Blokuje losowanie w wybranym zakresie",
                     () -> Config.INSTANCE.enabled,
@@ -235,7 +241,7 @@ public class SpaceMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        if (tab == 1 && vertical != 0) {
+        if ((tab == 1 || tab == 2) && vertical != 0) {
             int max = Math.max(0, (effects().size() + 1) / 2 - 5);
             int next = Math.max(0, Math.min(effectRow - (int) Math.signum(vertical), max));
             if (next != effectRow) {
@@ -260,11 +266,15 @@ public class SpaceMenuScreen extends Screen {
 
         // pasek boczny
         SpaceUi.round(ctx, left + 4, top + 4, SIDE - 8, PANEL_H - 8, 10, 0xFF17171B);
-        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, left + 13, top + 9, 0f, 0f, 70, 56, 70, 56, 0xE0FFFFFF);
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(left + 22, top + 9, 0);
+        ctx.getMatrices().scale(0.74f, 0.74f, 1);
+        ctx.drawTexture(RenderLayer::getGuiTextured, LOGO, 0, 0, 0f, 0f, 70, 56, 70, 56, 0xE0FFFFFF);
+        ctx.getMatrices().pop();
 
         // podświetlenie przesuwa się do wybranej zakładki
-        int glide = Math.round(SpaceUi.anim("nav", tab * 24));
-        SpaceUi.round(ctx, left + 8, top + 72 + glide, SIDE - 16, 20, 7, 0xFF26262D);
+        int glide = Math.round(SpaceUi.anim("nav", tab * 22));
+        SpaceUi.round(ctx, left + 8, top + 56 + glide, SIDE - 16, 20, 7, 0xFF26262D);
 
         if (client.player != null) {
             PlayerListEntry me = entry(client.player.getUuid());
@@ -283,7 +293,7 @@ public class SpaceMenuScreen extends Screen {
         for (int i = 0; i < 3; i++) ctx.fill(sx + 11 + i, sy + 10 + i, sx + 13 + i, sy + 11 + i, 0xC0CFCFE8);
 
         // pasek przewijania płynnie goni pozycję
-        if (tab == 1) {
+        if (tab == 1 || tab == 2) {
             int rows = (effects().size() + 1) / 2;
             if (rows > 5) {
                 int track = PANEL_H - 50, thumb = track * 5 / rows;

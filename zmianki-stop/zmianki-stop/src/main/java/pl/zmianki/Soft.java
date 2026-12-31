@@ -135,6 +135,7 @@ final class Soft {
             for (SkinGhost g : SkinGhost.all()) {
                 if (g.angel) angel(out, g.getLerpedPos(delta).subtract(camera), g.bodyYaw, g.age(delta) / 20.0);
             }
+            for (Orbit o : ORBITS) ghostWings(out, o, time);
             if (Visuals.on("birds")) {
                 for (PlayerEntity p : client.world.getPlayers()) {
                     boolean me = p == client.player;
@@ -150,7 +151,11 @@ final class Soft {
         draw(true, false, out -> {
             for (Orbit o : ORBITS) ghosts(out, o, time);
             for (SkinGhost g : SkinGhost.all()) {
-                if (g.angel) light(out, g.getLerpedPos(delta).subtract(camera), g.getHeight(), g.age(delta) / 20.0);
+                if (!g.angel) continue;
+                Vec3d feet = g.getLerpedPos(delta).subtract(camera);
+                double age = g.age(delta) / 20.0;
+                light(out, feet, g.getHeight(), age);
+                glory(out, feet, g.bodyYaw, age);
             }
         });
         ORBITS.clear();
@@ -176,23 +181,50 @@ final class Soft {
         Glow.vertex(out, m, d, ca);
     }
 
-    /** Trzy duszki: okrągła głowa i długi, falujący ogon z wielu miękkich kul. */
+    private static Vec3d ghostAt(Orbit o, int k, double t) {
+        double a = t * 2.8 + k * TAU / 3;
+        double r = o.r() * 1.15 + Math.sin(t * 9 + k * 2) * 0.04;
+        return o.pos().subtract(camera).add(Math.cos(a) * r,
+                o.height() * (0.52 + 0.38 * Math.sin(t * 2.1 + k * 2.1)), Math.sin(a) * r);
+    }
+
+    /** Trzy duże duszki: świecąca głowa, gruby ogon i cienkie, rwane smugi. */
     private static void ghosts(VertexConsumer out, Orbit o, double time) {
-        Vec3d base = o.pos().subtract(camera);
         for (int k = 0; k < 3; k++) {
-            for (int i = 39; i >= 0; i--) {
-                double f = 1 - i / 40.0;
-                double t = time - i * 0.014;
-                double a = t * 3.4 + k * TAU / 3;
-                double wave = Math.sin(t * 9 + k * 2) * 0.05 * (1 - f);
-                Vec3d p = base.add(Math.cos(a) * (o.r() + wave),
-                        o.height() * (0.5 + 0.4 * Math.sin(t * 2.1 + k * 2.1)) + wave,
-                        Math.sin(a) * (o.r() + wave));
-                orb(out, p, 0.035 + 0.1 * f, o.rgb(), (int) (75 * f * f));
-                if (i == 0) {
-                    orb(out, p, 0.27, o.rgb(), 90);
-                    orb(out, p, 0.13, o.rgb(), 230);
-                    orb(out, p, 0.06, 0xFFFFFF, 255);
+            // smugi ciągnące się daleko za duszkiem
+            for (int strand = -1; strand <= 1; strand += 2) {
+                for (int i = 0; i < 34; i++) {
+                    if ((i + k * 3) % 9 >= 7) continue;
+                    double t = time - 0.1 - i * 0.022, f = 1 - i / 34.0;
+                    Vec3d a = ghostAt(o, k, t).add(0, strand * (0.07 + Math.sin(t * 7) * 0.08), 0);
+                    Vec3d b = ghostAt(o, k, t - 0.022).add(0, strand * (0.07 + Math.sin((t - 0.022) * 7) * 0.08), 0);
+                    Glow.line(out, m, a, b, 0.035 * f, 0.03 * f, o.rgb(), (int) (150 * f));
+                }
+            }
+            for (int i = 47; i >= 0; i--) {
+                double f = 1 - i / 48.0;
+                orb(out, ghostAt(o, k, time - i * 0.012), 0.05 + 0.17 * f, o.rgb(), (int) (70 * f * f));
+            }
+            Vec3d head = ghostAt(o, k, time);
+            orb(out, head, 0.5, o.rgb(), 85);
+            orb(out, head, 0.24, o.rgb(), 230);
+            orb(out, head, 0.12, 0xFFFFFF, 255);
+        }
+    }
+
+    /** Małe anielskie skrzydełka przy każdym duszku. */
+    private static void ghostWings(VertexConsumer out, Orbit o, double time) {
+        for (int k = 0; k < 3; k++) {
+            Vec3d head = ghostAt(o, k, time);
+            Vec3d ahead = head.subtract(ghostAt(o, k, time - 0.02)).normalize();
+            Vec3d side = ahead.crossProduct(new Vec3d(0, 1, 0)).normalize();
+            double flap = Math.sin(time * 12 + k * 2);
+            for (int s = -1; s <= 1; s += 2) {
+                for (int i = 0; i < 5; i++) {
+                    Vec3d dir = side.multiply(s).add(0, 0.75 - i * 0.28 + flap * 0.45, 0)
+                            .add(ahead.multiply(-0.45)).normalize();
+                    Vec3d across = dir.crossProduct(ahead).normalize();
+                    feather(out, head.add(side.multiply(s * 0.09)), dir, across, 0.45 - i * 0.055, 0.05, 210, 0.03);
                 }
             }
         }
@@ -237,51 +269,78 @@ final class Soft {
         return Math.max(0, Math.min(1, Math.min(age * 4, (4.5 - age) / 0.9)));
     }
 
-    /** Skrzydła, które się rozkładają i machają, spadające pióra i ptaki. */
+    /** Dwie pary wielkich skrzydeł, smugi, spadające pióra i stado ptaków. */
     private static void angel(VertexConsumer out, Vec3d feet, float bodyYaw, double age) {
         double fade = fade(age);
-        double open = ease(age / 0.9);
+        double open = ease(age / 0.8);
         double yaw = Math.toRadians(bodyYaw);
         Vec3d forward = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3d side = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
-        Vec3d back = feet.add(0, 1.3, 0).add(forward.multiply(-0.2));
-        double flap = Math.sin(age * 5.2) * open;
+        Vec3d back = feet.add(0, 1.35, 0).add(forward.multiply(-0.22));
+        double flap = Math.sin(age * 5) * open;
 
         for (int s = -1; s <= 1; s += 2) {
-            double sweep = 0.3 + 0.3 * flap;
+            double sweep = 0.28 + 0.32 * flap;
             Vec3d outward = side.multiply(s * Math.cos(sweep)).add(forward.multiply(-Math.sin(sweep)));
-            // trzy warstwy: lotki, pióra średnie, pokrywy
-            double[][] layers = {{1.25, 0.11, 175}, {0.8, 0.1, 215}, {0.46, 0.09, 245}};
-            for (int l = 0; l < layers.length; l++) {
-                for (int i = 0; i < 11; i++) {
-                    double f = i / 10.0;
-                    double u = f * 1.3 * (0.35 + 0.65 * open);
-                    double v = Math.sin(f * 2.4) * (0.5 + 0.2 * flap) * open + f * f * flap * 0.3;
-                    double angle = -1.5 + f * 1.2 * open + flap * 0.18 * f;
-                    Vec3d root = back.add(outward.multiply(u + 0.06)).add(0, v, 0)
-                            .add(forward.multiply(-0.012 * l));
-                    Vec3d dir = outward.multiply(Math.cos(angle)).add(0, Math.sin(angle), 0);
-                    Vec3d across = outward.multiply(-Math.sin(angle)).add(0, Math.cos(angle), 0);
-                    feather(out, root, dir, across, layers[l][0] * (0.45 + 0.55 * f), layers[l][1],
-                            (int) (layers[l][2] * fade), 0.07);
-                }
+            wing(out, back, outward, forward, open, flap, 1.7, fade);
+            // druga, mniejsza para niżej
+            wing(out, back.add(0, -0.4, 0), outward, forward, open, -flap * 0.6 - 0.9, 0.85, fade * 0.9);
+        }
+
+        // smugi dymu za końcami skrzydeł i stopami
+        for (int i = 1; i <= 34; i++) {
+            double past = age - i * 0.035;
+            if (past < 0) break;
+            if (i % 8 >= 6) continue;
+            double drop = rise(age) - rise(past) + i * 0.035;
+            double f = 1 - i / 35.0;
+            for (int s = -1; s <= 1; s++) {
+                double wave = Math.sin(past * 8 + s * 2) * 0.12 * (1 - f);
+                Vec3d at = s == 0 ? feet.add(wave, 0.2 - drop, wave)
+                        : back.add(side.multiply(s * (2.1 + wave))).add(0, 0.5 + Math.sin(past * 5) * 0.6 - drop, 0);
+                orb(out, at, 0.1 + (1 - f) * 0.28, 0xFFFFFF, (int) (95 * f * fade));
             }
         }
 
         // pióra zostające w powietrzu
-        for (int i = 0; i < 16; i++) {
-            double born = 0.4 + i * 0.2;
+        for (int i = 0; i < 36; i++) {
+            double born = 0.3 + i * 0.1;
             double a = age - born;
-            if (a < 0 || a > 1.6) continue;
+            if (a < 0 || a > 1.8) continue;
             double turn = i * 2.4 + a * 3;
-            Vec3d p = feet.add(Math.cos(i * 2.4) * (0.5 + i % 3 * 0.3) + Math.sin(a * 4) * 0.15,
-                    1.2 - rise(age) + rise(born) - a * 0.6, Math.sin(i * 2.4) * (0.5 + i % 3 * 0.3));
+            double spread = 0.6 + i % 4 * 0.45;
+            Vec3d p = feet.add(Math.cos(i * 2.4) * spread + Math.sin(a * 4) * 0.2,
+                    1.3 - rise(age) + rise(born) - a * 0.6, Math.sin(i * 2.4) * spread);
             Vec3d dir = new Vec3d(Math.cos(turn) * 0.9, 0.35, Math.sin(turn) * 0.9).normalize();
             Vec3d across = dir.crossProduct(new Vec3d(0, 1, 0)).normalize();
-            feather(out, p, dir, across, 0.25, 0.05, (int) (200 * (1 - a / 1.6) * fade), 0.05);
+            feather(out, p, dir, across, 0.34, 0.07, (int) (220 * (1 - a / 1.8) * fade), 0.07);
         }
 
-        flock(out, feet.add(0, 0.9, 0), 6, 1.7 + age * 0.15, age, 0xFFFFFF, fade);
+        flock(out, feet.add(0, 1, 0), 10, 2.4 + age * 0.25, age, 0xFFFFFF, fade);
+    }
+
+    private static void wing(VertexConsumer out, Vec3d back, Vec3d outward, Vec3d forward, double open,
+                             double flap, double size, double fade) {
+        // cztery warstwy: od długich lotek po puszyste pokrywy
+        double[][] layers = {{1.25, 0.11, 170}, {0.9, 0.11, 205}, {0.6, 0.1, 230}, {0.34, 0.09, 250}};
+        for (int l = 0; l < layers.length; l++) {
+            for (int i = 0; i < 14; i++) {
+                double f = i / 13.0;
+                double angle = -1.5 + f * 1.25 * open + flap * 0.2 * f;
+                Vec3d root = wingBone(back, outward, open, flap, size, f).add(forward.multiply(-0.014 * l));
+                Vec3d dir = outward.multiply(Math.cos(angle)).add(0, Math.sin(angle), 0);
+                Vec3d across = outward.multiply(-Math.sin(angle)).add(0, Math.cos(angle), 0);
+                feather(out, root, dir, across, layers[l][0] * (0.45 + 0.55 * f) * size, layers[l][1] * size,
+                        (int) (layers[l][2] * fade), 0.08 * size);
+            }
+        }
+    }
+
+    /** Punkt na górnej krawędzi skrzydła, f od 0 (plecy) do 1 (koniec). */
+    private static Vec3d wingBone(Vec3d back, Vec3d outward, double open, double flap, double size, double f) {
+        double u = f * 1.3 * (0.35 + 0.65 * open) + 0.05;
+        double v = Math.sin(f * 2.4) * (0.55 + 0.2 * flap) * open + f * f * flap * 0.35;
+        return back.add(outward.multiply(u * size)).add(0, v * size, 0);
     }
 
     /** Przybliżona droga anioła w górę; ta sama krzywa co w SkinGhost. */
@@ -310,6 +369,38 @@ final class Soft {
             double p = (age * 0.7 + i / 18.0) % 1;
             Vec3d at = feet.add(Math.cos(i * 2.4 + age) * 0.9, 2.2 - p * 3, Math.sin(i * 2.4 + age) * 0.9);
             orb(out, at, 0.05, 0xFFF1C8, (int) (220 * (1 - p) * fade));
+        }
+    }
+
+    private static void glory(VertexConsumer out, Vec3d feet, float bodyYaw, double age) {
+        double fade = fade(age), open = ease(age / 0.8), flap = Math.sin(age * 5) * open;
+        double yaw = Math.toRadians(bodyYaw);
+        Vec3d forward = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3d side = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vec3d back = feet.add(0, 1.35, 0).add(forward.multiply(-0.22));
+        for (int s = -1; s <= 1; s += 2) {
+            double sweep = 0.28 + 0.32 * flap;
+            Vec3d outward = side.multiply(s * Math.cos(sweep)).add(forward.multiply(-Math.sin(sweep)));
+            for (int i = 0; i < 14; i++) {
+                Glow.line(out, m, wingBone(back, outward, open, flap, 1.7, i / 14.0),
+                        wingBone(back, outward, open, flap, 1.7, (i + 1) / 14.0), 0.09, 0.08,
+                        0xFFE9B0, (int) (200 * fade));
+            }
+        }
+        // promień z nieba
+        Glow.line(out, m, feet.add(0, 2, 0), feet.add(0, 16, 0), 0.8, 0.3, 0xFFF1C8, (int) (90 * fade));
+        // fale na ziemi w chwili startu
+        Vec3d ground = feet.add(0, 0.08 - rise(age), 0);
+        for (int wave = 0; wave < 3; wave++) {
+            double p = age * 0.9 - wave * 0.22;
+            if (p <= 0 || p >= 1) continue;
+            double r = p * 3.5;
+            for (int i = 0; i < 48; i++) {
+                double a = i * TAU / 48, b = (i + 1) * TAU / 48;
+                Glow.line(out, m, ground.add(Math.cos(a) * r, 0, Math.sin(a) * r),
+                        ground.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.1 * (1 - p), 0.1 * (1 - p),
+                        0xFFE9B0, (int) (230 * (1 - p)));
+            }
         }
     }
 

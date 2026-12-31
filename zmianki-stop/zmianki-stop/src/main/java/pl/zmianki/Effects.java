@@ -180,7 +180,7 @@ public final class Effects {
     private static void kill(MinecraftClient client, PlayerEntity target) {
         Vec3d pos = target.getPos();
         if (!Visuals.on("kill")) return;
-        int ghost = Visuals.opt("kill.ghost", 3, 4);
+        int ghost = Visuals.opt("kill.figure", 3, 4);
         if (ghost == 1) Duch.spawn(pos);
         if (ghost == 2 && target instanceof net.minecraft.client.network.AbstractClientPlayerEntity skin) {
             SkinGhost.spawn(world, skin, nextId--, false);

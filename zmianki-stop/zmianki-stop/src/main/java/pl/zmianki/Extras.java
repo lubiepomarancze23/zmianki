@@ -73,12 +73,20 @@ public final class Extras {
                 R.nextInt(40) - 20));
     }
 
-    private static net.minecraft.text.Text heartText(LivingEntity e) {
+    /** Rzędy po 10 serc; pierwszy jest na dole. */
+    private static List<net.minecraft.text.Text> heartRows(LivingEntity e) {
         int full = (int) Math.ceil(e.getHealth() / 2);
         int max = Math.max(full, (int) Math.ceil(e.getMaxHealth() / 2));
-        return hearts(Math.min(20, full), Visuals.color("hearts.color", 4))
-                .append(hearts(Math.max(0, Math.min(20, max) - full), 0x555555))
-                .append(hearts(Math.min(10, (int) Math.ceil(e.getAbsorptionAmount() / 2)), 0xFFAA00));
+        int gold = (int) Math.ceil(e.getAbsorptionAmount() / 2);
+        int total = Math.min(100, max + gold);
+        List<net.minecraft.text.Text> rows = new ArrayList<>();
+        for (int from = 0; from < total; from += 10) {
+            int to = Math.min(total, from + 10);
+            rows.add(hearts(Math.max(0, Math.min(to, full) - from), Visuals.color("hearts.color", 4))
+                    .append(hearts(Math.max(0, Math.min(to, max) - Math.max(from, full)), 0x555555))
+                    .append(hearts(Math.max(0, to - Math.max(from, max)), 0xFFAA00)));
+        }
+        return rows;
     }
 
     private static net.minecraft.text.MutableText hearts(int count, int rgb) {
@@ -94,15 +102,18 @@ public final class Extras {
         for (PlayerEntity p : context.world().getPlayers()) {
             if (p == client.player || !Effects.visible(p)) continue;
             Vec3d at = p.getLerpedPos(delta).add(0, p.getHeight() + 0.8, 0).subtract(cam);
-            net.minecraft.text.Text text = heartText(p);
             float s = 0.022f * scale("hearts");
             matrices.push();
             matrices.translate(at.x, at.y, at.z);
             matrices.multiply(context.camera().getRotation());
             matrices.scale(s, -s, s);
-            client.textRenderer.draw(text, -client.textRenderer.getWidth(text) / 2f + heartsX, heartsY, 0xFFFFFFFF,
-                    true, matrices.peek().getPositionMatrix(), context.consumers(),
-                    net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
+            List<net.minecraft.text.Text> rows = heartRows(p);
+            for (int row = 0; row < rows.size(); row++) {
+                net.minecraft.text.Text text = rows.get(row);
+                client.textRenderer.draw(text, -client.textRenderer.getWidth(text) / 2f + heartsX,
+                        heartsY - row * 9, 0xFFFFFFFF, true, matrices.peek().getPositionMatrix(), context.consumers(),
+                        net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
+            }
             matrices.pop();
         }
     }
