@@ -166,6 +166,11 @@ public class ProfileScreen extends Screen {
     private void addByCode() {
         String code = codeField.getText().trim();
         shownCode = null;
+        if (!ConfigShare.ready()) {
+            // puste pole: bierzemy kod prosto ze schowka
+            importText(code.isEmpty() ? client.keyboard.getClipboard() : code);
+            return;
+        }
         if (!code.matches("[0-9]{10}")) {
             status = "§cKod to dokładnie 10 cyfr";
         } else if (!ConfigShare.ready()) {
@@ -191,15 +196,14 @@ public class ProfileScreen extends Screen {
     }
 
     /** Kod skopiowany od znajomego trafia na listę jako nowy config. */
-    private void importClipboard() {
-        shownCode = null;
+    private void importText(String text) {
         try {
-            String json = ConfigShare.unpack(client.keyboard.getClipboard().trim());
+            String json = ConfigShare.unpack(text);
             int number = 1;
             while (Files.exists(file("Import " + number))) number++;
             importProfile("Import " + number, null, json);
         } catch (Exception e) {
-            status = "§cNajpierw skopiuj kod (zaczyna się od SHARK:)";
+            status = "§cZły kod. Musi być cały i zaczynać się od SHARK:";
         }
         clearAndInit();
     }
@@ -249,13 +253,16 @@ public class ProfileScreen extends Screen {
         name.setText(typed);
         String typedCode = codeField == null ? "" : codeField.getText();
         codeField = new TextFieldWidget(textRenderer, x, y, 200, 20, Text.literal("Kod"));
-        codeField.setMaxLength(10);
-        codeField.setTextPredicate(t -> t.matches("[0-9]*"));
-        codeField.setPlaceholder(Text.literal("§8Wpisz 10-cyfrowy kod"));
+        if (ConfigShare.ready()) {
+            codeField.setMaxLength(10);
+            codeField.setTextPredicate(t -> t.matches("[0-9]*"));
+            codeField.setPlaceholder(Text.literal("§8Wpisz 10-cyfrowy kod"));
+        } else {
+            codeField.setMaxLength(32500); // tyle mieści schowek gry
+            codeField.setPlaceholder(Text.literal("§8Wklej tu kod (Ctrl+V)"));
+        }
         codeField.setText(typedCode);
-        if (adding && !ConfigShare.ready()) {
-            button(x, y, 280, "§aWklej kod ze schowka", this::importClipboard);
-        } else if (adding) {
+        if (adding) {
             addDrawableChild(codeField);
             button(x + 206, y, 74, "§aDodaj", () -> {
                 if (!busy) addByCode();
